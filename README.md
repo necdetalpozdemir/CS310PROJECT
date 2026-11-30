@@ -11,7 +11,8 @@ MyHabits is a mobile habit tracker built with Flutter. Users create daily habits
 ## Requirements
 
 - Flutter **3.47.9** (stable channel)
-- iOS Simulator (Xcode) or Android emulator
+- iOS Simulator (Xcode 26.0 or newer) or Android emulator
+- Internet connection (the app uses Firebase)
 
 ## How to run
 
@@ -22,20 +23,37 @@ flutter pub get
 flutter run
 ```
 
-Login and sign-up are UI only in Step 2: any valid email and a password with at least 6 characters open the app. All habits are placeholder data; Firebase Authentication and Cloud Firestore will be added in Step 3.
+The Firebase settings are already in `lib/firebase_options.dart`, so no extra setup is needed. Create an account on the Sign Up screen, or use the test account given in the Step 3 report.
+
+## Firebase
+
+- **Authentication:** email and password (sign up, log in, log out, password reset email, change password). The session is remembered, so a reopened app starts logged in.
+- **Cloud Firestore:** every user has a document at `users/{uid}` with `uid`, `name`, `email` and `createdAt`. The user's own data is stored under this document.
+- **Security rules:** [`firestore.rules`](firestore.rules) lets a signed-in user read and write only their own `users/{uid}` data.
+- **State management:** Provider. `AuthProvider` holds the signed-in user and the loading / error state; screens never call Firebase directly but go through the classes in `lib/services/`.
+- **SharedPreferences:** the daily reminder switch and time on Profile are saved on the phone.
+
+## Tests
+
+```bash
+flutter test
+```
 
 ## Project structure
 
 ```
 lib/
-  main.dart            app entry point (theme + named routes)
+  main.dart            app entry point (Firebase + providers + theme + routes)
+  firebase_options.dart  Firebase project settings
   routes.dart          named routes
   utils/               shared colors, text styles, spacing, theme, validators
-  models/              Habit model class
-  data/                placeholder data (replaced by Firebase in Step 3)
+  models/              Habit and AppUser model classes (toMap / fromMap)
+  services/            Firebase Auth, Firestore and SharedPreferences access
+  providers/           ChangeNotifier classes used with Provider
+  data/                placeholder habits (moving to Firestore)
   widgets/             reusable widgets (HabitCard, StatTile, PrimaryButton, ...)
   screens/
-    auth/              Welcome, Log In, Sign Up, Forgot Password
+    auth/              AuthGate, Welcome, Log In, Sign Up, Forgot Password
     today/             Today (home) and Habit Detail
     habits/            My Habits, Add / Edit Habit
     progress/          Progress
