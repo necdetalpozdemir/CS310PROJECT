@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../models/habit.dart';
 import '../utils/app_colors.dart';
-import 'user_session.dart';
 
 /// The user's habits for Step 2, kept in memory.
 /// Every screen reads and changes habits through this class.
@@ -28,23 +27,20 @@ class HabitData {
 
   static void add(Habit habit) {
     habits.add(habit);
-    _updateProfileStats();
   }
 
   /// Call after changing the fields of an existing habit.
-  static void saved() => _updateProfileStats();
+  static void saved() {}
 
   /// Removes the habit and returns its position, so Undo can put it back.
   static int remove(Habit habit) {
     final index = habits.indexOf(habit);
     habits.removeAt(index);
-    _updateProfileStats();
     return index;
   }
 
   static void restore(Habit habit, int index) {
     habits.insert(index.clamp(0, habits.length), habit);
-    _updateProfileStats();
   }
 
   /// Checks a habit off for [date], or removes the check if it is already done.
@@ -53,16 +49,6 @@ class HabitData {
     if (!habit.completedDates.remove(day)) {
       habit.completedDates.add(day);
     }
-    _updateProfileStats();
-  }
-
-  // Keeps the numbers on the Profile screen correct.
-  static void _updateProfileStats() {
-    UserSession.habitCount = habits.length;
-    UserSession.bestStreak = habits.fold(
-      0,
-      (best, habit) => habit.bestStreak > best ? habit.bestStreak : best,
-    );
   }
 
   static List<Habit> _placeholderHabits() => [

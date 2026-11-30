@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../data/user_session.dart';
+import '../../data/habit_data.dart';
+import '../../providers/auth_provider.dart';
 import '../../routes.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_spacing.dart';
@@ -27,18 +29,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  /// Opens a small form dialog and saves the new name with setState.
+  /// Opens a small form dialog and saves the new name to Firestore.
+  /// The profile is watched live, so the screen updates by itself.
   Future<void> _editName() async {
+    final auth = context.read<AuthProvider>();
     final newName = await showDialog<String>(
       context: context,
       builder: (dialogContext) =>
-          _EditNameDialog(initialName: UserSession.displayName),
+          _EditNameDialog(initialName: auth.user?.displayName ?? ''),
     );
     if (!mounted || newName == null) return;
-    setState(() {
-      UserSession.displayName = newName;
-    });
-    _showMessage('Display name updated');
+    final success = await auth.updateName(newName);
+    if (!mounted) return;
+    _showMessage(
+      success ? 'Display name updated' : auth.errorMessage ?? 'Could not save the name',
+    );
   }
 
   /// Turning the switch on asks for a time first.
@@ -61,6 +66,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _reminderTime = picked;
     });
     _showMessage('Reminder set for ${picked.format(context)}');
+  }
+
+  /// Longest current streak among the habits.
+  int _bestStreak() {
+    var best = 0;
+    for (final habit in HabitData.habits) {
+      if (habit.bestStreak > best) best = habit.bestStreak;
+    }
+    return best;
   }
 
   void _showAbout() {
@@ -102,20 +116,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
     if (!mounted || confirmed != true) return;
-    Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (route) => false);
+    // Signing out makes AuthGate (the first route) show Welcome again.
+    // Every other screen is closed, so Back cannot reopen the app.
+    final navigator = Navigator.of(context);
+    await context.read<AuthProvider>().logOut();
+    navigator.popUntil((route) => route.isFirst);
   }
 
   @override
   Widget build(BuildContext context) {
+    // Rebuilds whenever the Firestore profile changes.
+    final user = context.watch<AuthProvider>().user;
+    if (user == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
       body: ListView(
         padding: AppSpacing.screenPadding,
         children: [
-          Center(child: _Avatar(url: UserSession.avatarUrl)),
+          Center(child: _Avatar(url: user.avatarUrl)),
           const SizedBox(height: AppSpacing.md),
           Text(
-            UserSession.displayName,
+            user.displayName,
             style: AppTextStyles.title,
             textAlign: TextAlign.center,
             maxLines: 1,
@@ -123,7 +146,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 2),
           Text(
-            UserSession.email,
+            user.email,
             style: AppTextStyles.caption,
             textAlign: TextAlign.center,
             maxLines: 1,
@@ -141,14 +164,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               Expanded(
                 child: StatTile(
-                  value: '${UserSession.habitCount}',
+                  value: '${HabitData.habits.length}',
                   label: 'habits',
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: StatTile(
-                  value: '${UserSession.bestStreak}',
+                  value: '${_bestStreak()}',
                   label: 'best streak',
                 ),
               ),

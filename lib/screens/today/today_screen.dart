@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../data/habit_data.dart';
-import '../../data/user_session.dart';
+import '../../providers/auth_provider.dart';
 import '../../models/habit.dart';
 import '../../routes.dart';
 import '../../utils/app_colors.dart';
@@ -25,7 +26,7 @@ class _TodayScreenState extends State<TodayScreen> {
 
   String get _greeting {
     final hour = DateTime.now().hour;
-    final firstName = UserSession.displayName.split(' ').first;
+    final firstName = context.watch<AuthProvider>().user?.firstName ?? '';
     if (hour < 12) return 'Good morning, $firstName';
     if (hour < 18) return 'Good afternoon, $firstName';
     return 'Good evening, $firstName';
