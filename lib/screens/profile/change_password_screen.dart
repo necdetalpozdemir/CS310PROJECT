@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../providers/auth_provider.dart';
 import '../../routes.dart';
 import '../../utils/app_spacing.dart';
 import '../../utils/app_text_styles.dart';
@@ -7,9 +9,8 @@ import '../../utils/validators.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/primary_button.dart';
 
-/// Opened from Profile > Change password. UI only in Step 2;
-/// in Step 3 the password is changed with Firebase Auth
-/// (re-authenticate + updatePassword).
+/// Opened from Profile > Change password. Firebase Auth first checks the
+/// current password (re-authentication) and then saves the new one.
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({super.key});
 
@@ -47,14 +48,27 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   }
 
   /// validate() runs every validator and shows the errors under the fields.
-  /// Only a valid form shows the confirmation and closes the screen.
-  void _submit() {
+  /// A valid form is sent to Firebase; the screen closes only on success.
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Password updated')),
+    FocusScope.of(context).unfocus();
+
+    final auth = context.read<AuthProvider>();
+    final success = await auth.changePassword(
+      currentPassword: _currentController.text,
+      newPassword: _newController.text,
+    );
+    if (!mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    if (!success) {
+      // e.g. "Email or password is incorrect." for a wrong current password.
+      messenger.showSnackBar(
+        SnackBar(content: Text(auth.errorMessage ?? 'Could not update the password')),
       );
+      return;
+    }
+    messenger.showSnackBar(const SnackBar(content: Text('Password updated')));
     Navigator.pop(context);
   }
 
@@ -101,7 +115,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 validator: _validateConfirm,
               ),
               const SizedBox(height: AppSpacing.xxl),
-              PrimaryButton(label: 'Update password', onPressed: _submit),
+              Consumer<AuthProvider>(
+                builder: (context, auth, _) => PrimaryButton(
+                  label: auth.isLoading ? 'Updating...' : 'Update password',
+                  onPressed: auth.isLoading ? null : _submit,
+                ),
+              ),
               const SizedBox(height: AppSpacing.sm),
               TextButton(
                 onPressed: () => Navigator.pushNamed(context, AppRoutes.forgotPassword),

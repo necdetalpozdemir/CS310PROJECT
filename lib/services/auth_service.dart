@@ -64,7 +64,14 @@ class AuthService {
         email: user.email!,
         password: currentPassword,
       );
-      await user.reauthenticateWithCredential(credential);
+      try {
+        await user.reauthenticateWithCredential(credential);
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
+          throw const AuthException('Current password is incorrect.');
+        }
+        rethrow;
+      }
       await user.updatePassword(newPassword);
     });
   }
