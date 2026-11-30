@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../providers/auth_provider.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_spacing.dart';
 import '../../utils/app_text_styles.dart';
@@ -15,7 +17,7 @@ import '../../widgets/primary_button.dart';
 ///  1. a form that asks for the email,
 ///  2. "Check your email" confirmation after a valid request.
 ///
-/// Step 3: `_sendLink` will call Firebase Auth `sendPasswordResetEmail`.
+/// The email is sent by Firebase Auth `sendPasswordResetEmail`.
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -47,8 +49,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  void _sendLink() {
+  Future<void> _sendLink() async {
     if (!_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    if (!await _requestEmail()) return;
 
     // Switching this flag rebuilds the screen in its second state.
     setState(() => _linkSent = true);
@@ -56,14 +60,27 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     _startCooldown();
   }
 
-  void _resend() {
-    final messenger = ScaffoldMessenger.of(context);
-    // Close the previous message so they don't pile up.
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(content: Text('Reset link sent again to ${_email()}')),
-    );
+  Future<void> _resend() async {
+    if (!await _requestEmail()) return;
+    _showMessage('Reset link sent again to ${_email()}');
     _startCooldown();
+  }
+
+  /// Asks Firebase to send the email. Returns false (and shows why)
+  /// if it failed, e.g. without an internet connection.
+  Future<bool> _requestEmail() async {
+    final auth = context.read<AuthProvider>();
+    final success = await auth.sendPasswordReset(_email());
+    if (!mounted) return false;
+    if (!success) _showMessage(auth.errorMessage ?? 'Could not send the email');
+    return success;
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      // Close the previous message so they don't pile up.
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _startCooldown() {
@@ -138,7 +155,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             validator: Validators.email,
           ),
           const SizedBox(height: AppSpacing.xl),
-          PrimaryButton(label: 'Send reset link', onPressed: _sendLink),
+          Consumer<AuthProvider>(
+            builder: (context, auth, _) => PrimaryButton(
+              label: auth.isLoading ? 'Sending...' : 'Send reset link',
+              onPressed: auth.isLoading ? null : _sendLink,
+            ),
+          ),
           const SizedBox(height: AppSpacing.lg),
           Center(
             child: TextButton.icon(

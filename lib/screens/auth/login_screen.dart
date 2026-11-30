@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../data/user_session.dart';
+import '../../providers/auth_provider.dart';
 import '../../routes.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_spacing.dart';
@@ -11,8 +12,8 @@ import '../../widgets/primary_button.dart';
 
 /// Log In screen: email + password with inline validation.
 ///
-/// Step 2: a valid form simply opens the main app.
-/// Step 3: this is where Firebase Auth `signInWithEmailAndPassword` will go.
+/// A valid form is sent to Firebase Auth through [AuthProvider]. Errors
+/// (wrong password, no internet, ...) are shown in a SnackBar.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -36,22 +37,29 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     // validate() runs every field's validator. If any returns an error
     // message, the message is shown under that field and we stop here.
     final isValid = _formKey.currentState!.validate();
     if (!isValid) return;
+    FocusScope.of(context).unfocus();
 
-    // Remember who logged in; Profile shows a name made from this email.
-    UserSession.logIn(_emailController.text);
-
-    // Open the main app and remove Welcome / Log In from the stack,
-    // so the back button can't return to the login form.
-    Navigator.pushNamedAndRemoveUntil(
-      context,
-      AppRoutes.home,
-      (route) => false,
+    final auth = context.read<AuthProvider>();
+    final success = await auth.logIn(
+      email: _emailController.text,
+      password: _passwordController.text,
     );
+    if (!mounted) return;
+    if (!success) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(auth.errorMessage ?? 'Log in failed')));
+      return;
+    }
+
+    // The first route (AuthGate) now shows the app. Closing Log In and
+    // Welcome means the back button can't return to the login form.
+    Navigator.popUntil(context, (route) => route.isFirst);
   }
 
   @override
@@ -110,7 +118,13 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: AppSpacing.sm),
 
-                PrimaryButton(label: 'Log in', onPressed: _submit),
+                // Disabled with a progress label while Firebase answers.
+                Consumer<AuthProvider>(
+                  builder: (context, auth, _) => PrimaryButton(
+                    label: auth.isLoading ? 'Logging in...' : 'Log in',
+                    onPressed: auth.isLoading ? null : _submit,
+                  ),
+                ),
                 const SizedBox(height: AppSpacing.xl),
 
                 // "Don't have an account? Sign up"

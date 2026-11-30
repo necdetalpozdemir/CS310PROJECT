@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../data/user_session.dart';
+import '../../providers/auth_provider.dart';
 import '../../routes.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_spacing.dart';
@@ -11,8 +12,8 @@ import '../../widgets/primary_button.dart';
 
 /// Sign Up screen with inline validation.
 ///
-/// Step 2: a valid form stores the name and email locally and opens the app.
-/// Step 3: Firebase Auth `createUserWithEmailAndPassword` will go here.
+/// A valid form creates the Firebase Auth account and the user's
+/// `users/{uid}` document in Firestore (through [AuthProvider]).
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
 
@@ -50,18 +51,27 @@ class _SignUpScreenState extends State<SignUpScreen> {
     return null;
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
 
-    UserSession.displayName = _nameController.text.trim();
-    UserSession.email = _emailController.text.trim();
-
-    // The back button must not return to the sign-up form.
-    Navigator.pushNamedAndRemoveUntil(
-      context,
-      AppRoutes.home,
-      (route) => false,
+    final auth = context.read<AuthProvider>();
+    final success = await auth.signUp(
+      name: _nameController.text.trim(),
+      email: _emailController.text,
+      password: _passwordController.text,
     );
+    if (!mounted) return;
+    if (!success) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(auth.errorMessage ?? 'Sign up failed')));
+      return;
+    }
+
+    // AuthGate (the first route) now shows the app; the back button
+    // must not return to the sign-up form.
+    Navigator.popUntil(context, (route) => route.isFirst);
   }
 
   // Keeps Welcome underneath, and avoids stacking Log In twice
@@ -158,7 +168,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                PrimaryButton(label: 'Create account', onPressed: _submit),
+                Consumer<AuthProvider>(
+                  builder: (context, auth, _) => PrimaryButton(
+                    label: auth.isLoading ? 'Creating account...' : 'Create account',
+                    onPressed: auth.isLoading ? null : _submit,
+                  ),
+                ),
                 const SizedBox(height: AppSpacing.md),
                 Wrap(
                   alignment: WrapAlignment.center,
