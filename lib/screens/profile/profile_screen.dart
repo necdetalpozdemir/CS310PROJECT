@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../data/habit_data.dart';
 import '../../providers/auth_provider.dart';
 import '../../routes.dart';
+import '../../services/settings_service.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_spacing.dart';
 import '../../utils/app_text_styles.dart';
@@ -20,8 +21,29 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  final _settings = SettingsService();
   bool _reminderOn = false;
-  TimeOfDay _reminderTime = const TimeOfDay(hour: 20, minute: 0);
+  TimeOfDay _reminderTime = ReminderSetting.off.time;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadReminder();
+  }
+
+  /// Reads the reminder saved on the phone (SharedPreferences).
+  Future<void> _loadReminder() async {
+    final saved = await _settings.loadReminder();
+    if (!mounted) return;
+    setState(() {
+      _reminderOn = saved.isOn;
+      _reminderTime = saved.time;
+    });
+  }
+
+  void _saveReminder() {
+    _settings.saveReminder(ReminderSetting(isOn: _reminderOn, time: _reminderTime));
+  }
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
@@ -52,6 +74,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() {
         _reminderOn = false;
       });
+      _saveReminder();
       _showMessage('Daily reminder turned off');
       return;
     }
@@ -65,6 +88,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _reminderOn = true;
       _reminderTime = picked;
     });
+    _saveReminder();
     _showMessage('Reminder set for ${picked.format(context)}');
   }
 
@@ -81,7 +105,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showAboutDialog(
       context: context,
       applicationName: 'MyHabits',
-      applicationVersion: '1.0.0 (Step 2)',
+      applicationVersion: '1.0.0 (Step 3)',
       applicationIcon: Image.asset('assets/images/logo.png', width: 48, height: 48),
       children: const [
         Text(
