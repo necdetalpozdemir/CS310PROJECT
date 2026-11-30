@@ -13,9 +13,12 @@ class AuthException implements Exception {
 /// Every Firebase Authentication call of the app goes through this class,
 /// so the screens never talk to Firebase directly.
 class AuthService {
-  AuthService({FirebaseAuth? auth}) : _auth = auth ?? FirebaseAuth.instance;
+  AuthService({FirebaseAuth? auth}) : _authOverride = auth;
 
-  final FirebaseAuth _auth;
+  // Looked up only when first used, so tests can replace this class
+  // without starting Firebase.
+  final FirebaseAuth? _authOverride;
+  FirebaseAuth get _auth => _authOverride ?? FirebaseAuth.instance;
 
   /// Emits the user when they log in and null when they log out.
   /// Firebase remembers the session, so a reopened app starts logged in.

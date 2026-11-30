@@ -4,10 +4,12 @@ import '../models/app_user.dart';
 
 /// Reads and writes the `users/{uid}` documents in Firestore.
 class UserService {
-  UserService({FirebaseFirestore? firestore})
-      : _db = firestore ?? FirebaseFirestore.instance;
+  UserService({FirebaseFirestore? firestore}) : _dbOverride = firestore;
 
-  final FirebaseFirestore _db;
+  // Looked up only when first used, so tests can replace this class
+  // without starting Firebase.
+  final FirebaseFirestore? _dbOverride;
+  FirebaseFirestore get _db => _dbOverride ?? FirebaseFirestore.instance;
 
   CollectionReference<Map<String, dynamic>> get _users => _db.collection('users');
 

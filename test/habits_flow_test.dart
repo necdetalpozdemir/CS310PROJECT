@@ -1,22 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 import 'package:myhabits/data/habit_data.dart';
-import 'package:myhabits/data/user_session.dart';
+import 'package:myhabits/models/app_user.dart';
+import 'package:myhabits/providers/auth_provider.dart';
 import 'package:myhabits/routes.dart';
 import 'package:myhabits/screens/auth/signup_screen.dart';
 import 'package:myhabits/screens/habits/add_edit_habit_screen.dart';
 import 'package:myhabits/screens/habits/my_habits_screen.dart';
-import 'package:myhabits/screens/main_shell.dart';
+import 'package:myhabits/services/auth_service.dart';
 import 'package:myhabits/utils/app_theme.dart';
 
-Widget _app(Widget home) => MaterialApp(
-  theme: AppTheme.light,
-  routes: {
-    for (final entry in AppRoutes.routes.entries)
-      if (entry.key != AppRoutes.welcome) entry.key: entry.value,
-  },
-  home: home,
+import 'fake_auth.dart';
+
+Widget _app(Widget home) => ChangeNotifierProvider<AuthProvider>(
+  create: (_) => fakeAuthProvider(),
+  child: MaterialApp(
+    theme: AppTheme.light,
+    routes: {
+      for (final entry in AppRoutes.routes.entries)
+        if (entry.key != AppRoutes.welcome) entry.key: entry.value,
+    },
+    home: home,
+  ),
 );
 
 void main() {
@@ -105,24 +112,44 @@ void main() {
     expect(find.text('Please agree to the terms to continue'), findsOneWidget);
   });
 
-  testWidgets('valid sign up saves the user and opens Today', (tester) async {
-    tester.view.physicalSize = const Size(1170, 2532);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
+  test('AppUser survives a round trip through toMap and fromMap', () {
+    final created = DateTime(2026, 12, 1, 9, 30);
+    final user = AppUser(
+      uid: 'abc',
+      name: 'Ayse Yilmaz',
+      email: 'ayse@mail.com',
+      createdAt: created,
+    );
+    final copy = AppUser.fromMap('abc', user.toMap());
 
-    await tester.pumpWidget(_app(const SignUpScreen()));
-    final fields = find.byType(TextFormField);
-    await tester.enterText(fields.at(0), 'Ayse');
-    await tester.enterText(fields.at(1), 'ayse@mail.com');
-    await tester.enterText(fields.at(2), 'secret1');
-    await tester.enterText(fields.at(3), 'secret1');
-    await tester.tap(find.byType(Checkbox));
-    await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
-    await tester.pumpAndSettle();
+    expect(copy.name, 'Ayse Yilmaz');
+    expect(copy.email, 'ayse@mail.com');
+    expect(copy.createdAt, created);
+    expect(copy.firstName, 'Ayse');
+  });
 
-    expect(find.byType(MainShell), findsOneWidget);
-    expect(UserSession.displayName, 'Ayse');
-    expect(UserSession.email, 'ayse@mail.com');
+  test('AppUser.fromMap handles a missing or broken document', () {
+    final user = AppUser.fromMap('abc', {'name': 42});
+
+    expect(user.name, '');
+    expect(user.createdAt, isNull);
+    expect(AppUser.fromMap('abc', null).displayName, 'MyHabits user');
+    expect(
+      AppUser(uid: 'abc', name: '', email: 'yusuf.arif@mail.com').displayName,
+      'Yusuf Arif',
+    );
+  });
+
+  test('Firebase error codes become friendly messages', () {
+    expect(
+      AuthService.messageFor('email-already-in-use'),
+      'An account already exists for this email.',
+    );
+    expect(AuthService.messageFor('invalid-credential'), 'Email or password is incorrect.');
+    expect(
+      AuthService.messageFor('network-request-failed'),
+      'No internet connection. Please check your network.',
+    );
+    expect(AuthService.messageFor('something-new'), 'Something went wrong. Please try again.');
   });
 }
