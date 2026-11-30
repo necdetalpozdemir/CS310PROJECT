@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'screens/auth/auth_gate.dart';
 import 'screens/auth/forgot_password_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/signup_screen.dart';
-import 'screens/auth/welcome_screen.dart';
 import 'screens/habits/add_edit_habit_screen.dart';
 import 'screens/main_shell.dart';
 import 'screens/profile/change_password_screen.dart';
@@ -13,6 +13,8 @@ import 'screens/profile/change_password_screen.dart';
 class AppRoutes {
   AppRoutes._();
 
+  /// The first route: [AuthGate] shows Welcome or the app,
+  /// depending on whether someone is logged in.
   static const String welcome = '/';
   static const String login = '/login';
   static const String signUp = '/signup';
@@ -22,7 +24,7 @@ class AppRoutes {
   static const String changePassword = '/change-password';
 
   static Map<String, WidgetBuilder> get routes => {
-        welcome: (context) => const WelcomeScreen(),
+        welcome: (context) => const AuthGate(),
         login: (context) => const LoginScreen(),
         signUp: (context) => const SignUpScreen(),
         forgotPassword: (context) => const ForgotPasswordScreen(),

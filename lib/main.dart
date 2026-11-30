@@ -1,7 +1,9 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
+import 'providers/auth_provider.dart';
 import 'routes.dart';
 import 'utils/app_theme.dart';
 
@@ -11,7 +13,15 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  runApp(const MyHabitsApp());
+  runApp(
+    // Providers sit above MaterialApp, so every screen can reach them.
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
+      ],
+      child: const MyHabitsApp(),
+    ),
+  );
 }
 
 class MyHabitsApp extends StatelessWidget {
