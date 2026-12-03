@@ -141,10 +141,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (!mounted || confirmed != true) return;
     // Signing out makes AuthGate (the first route) show Welcome again.
-    // Every other screen is closed, so Back cannot reopen the app.
+    // Every other screen is closed, so Back cannot reopen the app,
+    // and Log In is opened on top so the user can sign in again.
     final navigator = Navigator.of(context);
     await context.read<AuthProvider>().logOut();
     navigator.popUntil((route) => route.isFirst);
+    navigator.pushNamed(AppRoutes.login);
   }
 
   @override
