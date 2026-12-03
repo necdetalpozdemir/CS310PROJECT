@@ -152,7 +152,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     // Rebuilds whenever the Firestore profile changes.
-    final user = context.watch<AuthProvider>().user;
+    final auth = context.watch<AuthProvider>();
+    final user = auth.user;
     if (user == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -161,6 +162,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       body: ListView(
         padding: AppSpacing.screenPadding,
         children: [
+          if (auth.profileError != null) ...[
+            _ProfileErrorCard(
+              message: auth.profileError!,
+              onRetry: auth.retryProfile,
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
           Center(child: _Avatar(url: user.avatarUrl)),
           const SizedBox(height: AppSpacing.md),
           Text(
@@ -246,6 +254,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: AppSpacing.lg),
         ],
+      ),
+    );
+  }
+}
+
+/// Shown above the profile when Firestore could not be reached.
+/// The name and email from the Auth account are still shown below it.
+class _ProfileErrorCard extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+
+  const _ProfileErrorCard({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: AppColors.dangerLight,
+      child: ListTile(
+        leading: const Icon(Icons.cloud_off, color: AppColors.danger),
+        title: Text(message, style: AppTextStyles.body),
+        trailing: TextButton(onPressed: onRetry, child: const Text('Retry')),
       ),
     );
   }

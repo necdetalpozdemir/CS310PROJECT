@@ -26,6 +26,7 @@ class AuthProvider extends ChangeNotifier {
   bool _isInitializing = true;
   bool _isLoading = false;
   String? _errorMessage;
+  String? _profileError;
 
   /// True until Firebase reports whether a session was saved.
   bool get isInitializing => _isInitializing;
@@ -35,6 +36,9 @@ class AuthProvider extends ChangeNotifier {
 
   /// The last error, ready to show in a SnackBar.
   String? get errorMessage => _errorMessage;
+
+  /// Set when the Firestore profile could not be loaded, e.g. offline.
+  String? get profileError => _profileError;
 
   bool get isLoggedIn => _firebaseUser != null;
 
@@ -51,19 +55,36 @@ class AuthProvider extends ChangeNotifier {
 
   void _onAuthChanged(User? firebaseUser) {
     _firebaseUser = firebaseUser;
-    _userSub?.cancel();
     _user = null;
-    if (firebaseUser != null) {
-      _userSub = _userService.watchUser(firebaseUser.uid).listen(
-        (appUser) {
-          _user = appUser;
-          notifyListeners();
-        },
-        // The profile is optional; the Auth account is enough to use the app.
-        onError: (Object error) => debugPrint('Could not load profile: $error'),
-      );
-    }
+    _watchProfile();
     _isInitializing = false;
+    notifyListeners();
+  }
+
+  /// Listens to `users/{uid}`. A failed load is kept in [profileError],
+  /// so Profile can show it with a Retry button.
+  void _watchProfile() {
+    _userSub?.cancel();
+    _profileError = null;
+    final firebaseUser = _firebaseUser;
+    if (firebaseUser == null) return;
+    _userSub = _userService.watchUser(firebaseUser.uid).listen(
+      (appUser) {
+        _user = appUser;
+        _profileError = null;
+        notifyListeners();
+      },
+      onError: (Object error) {
+        debugPrint('Could not load profile: $error');
+        _profileError = 'Could not load your profile. Check your connection.';
+        notifyListeners();
+      },
+    );
+  }
+
+  /// Called by the Retry button on Profile.
+  void retryProfile() {
+    _watchProfile();
     notifyListeners();
   }
 
