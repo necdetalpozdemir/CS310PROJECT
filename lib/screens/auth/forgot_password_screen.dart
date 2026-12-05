@@ -41,6 +41,20 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   /// Seconds until "Resend email" can be tapped again (0 = allowed now).
   int _secondsLeft = 0;
 
+  bool _prefilled = false;
+
+  /// Log In passes the email the user already typed as the route argument.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_prefilled) return;
+    _prefilled = true;
+    final email = ModalRoute.of(context)?.settings.arguments;
+    if (email is String && email.isNotEmpty) {
+      _emailController.text = email;
+    }
+  }
+
   @override
   void dispose() {
     _emailController.dispose();

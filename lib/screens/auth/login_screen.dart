@@ -109,9 +109,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
+                    // The typed email is passed on, so it doesn't have
+                    // to be typed again on Forgot Password.
                     onPressed: () => Navigator.pushNamed(
                       context,
                       AppRoutes.forgotPassword,
+                      arguments: _emailController.text.trim(),
                     ),
                     child: const Text('Forgot password?'),
                   ),
