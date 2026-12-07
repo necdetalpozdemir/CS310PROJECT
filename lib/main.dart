@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
+import 'providers/habit_provider.dart';
 import 'routes.dart';
 import 'utils/app_theme.dart';
 
@@ -18,6 +19,12 @@ Future<void> main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
+        // Follows AuthProvider: when the user logs in or out, update()
+        // runs again and HabitProvider switches to that user's habits.
+        ChangeNotifierProxyProvider<AuthProvider, HabitProvider>(
+          create: (_) => HabitProvider(),
+          update: (_, auth, habits) => habits!..setUser(auth.uid),
+        ),
       ],
       child: const MyHabitsApp(),
     ),
