@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/habit_data.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/habit_provider.dart';
 import '../../models/habit.dart';
 import '../../routes.dart';
 import '../../utils/app_colors.dart';
@@ -10,6 +11,7 @@ import '../../utils/app_spacing.dart';
 import '../../utils/app_text_styles.dart';
 import '../../utils/date_labels.dart';
 import '../../widgets/habit_card.dart';
+import '../../widgets/load_state_view.dart';
 import '../habits/habit_detail_screen.dart';
 
 /// Home screen: a greeting, today's completion bar and only the habits
@@ -32,15 +34,26 @@ class _TodayScreenState extends State<TodayScreen> {
     return 'Good evening, $firstName';
   }
 
-  void _toggle(Habit habit) {
-    // The data changes first, then setState tells Flutter to call build again.
-    setState(() => HabitData.toggleDone(habit, DateTime.now()));
+  /// One-tap check-in. No setState: HabitProvider saves it to Firestore,
+  /// the habits stream sends the new list and this screen rebuilds.
+  Future<void> _toggle(Habit habit) async {
+    final saved = await context.read<HabitProvider>().toggleDone(
+      habit,
+      DateTime.now(),
+    );
+    if (!saved && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not save your check-in. Try again.'),
+        ),
+      );
+    }
   }
 
-  Future<void> _addHabit() async {
-    await Navigator.pushNamed(context, AppRoutes.addHabit);
-    // A new habit may be scheduled for today, so rebuild when we come back.
-    if (mounted) setState(() {});
+  void _addHabit() {
+    // A new habit reaches this screen through HabitProvider, so there is
+    // nothing to refresh when we come back.
+    Navigator.pushNamed(context, AppRoutes.addHabit);
   }
 
   Future<void> _openDetail(Habit habit) async {
@@ -96,7 +109,9 @@ class _TodayScreenState extends State<TodayScreen> {
   @override
   Widget build(BuildContext context) {
     final today = DateTime.now();
-    final habits = HabitData.habits
+    // watch: this screen rebuilds every time HabitProvider changes.
+    final habitState = context.watch<HabitProvider>();
+    final habits = habitState.habits
         .where((habit) => habit.isScheduledOn(today))
         .toList();
     final doneCount = habits.where((habit) => habit.isDoneOn(today)).length;
@@ -124,53 +139,70 @@ class _TodayScreenState extends State<TodayScreen> {
         onPressed: _addHabit,
         child: const Icon(Icons.add),
       ),
-      // One ListView for the whole page, so it scrolls on small phones.
-      body: ListView(
-        padding: AppSpacing.listPadding,
-        children: [
-          Text(_greeting, style: AppTextStyles.title),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '$doneCount of ${habits.length} done',
-                  style: AppTextStyles.caption,
-                ),
+      // Loading and error replace the page; the empty state is shown
+      // inside it, under the greeting.
+      body: habitState.isLoading
+          ? const LoadStateView.loading()
+          : habitState.error != null
+          ? Center(
+              child: LoadStateView.error(
+                message: habitState.error!,
+                onRetry: habitState.retry,
               ),
-              Text('${(ratio * 100).round()}%', style: AppTextStyles.caption),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-            child: LinearProgressIndicator(
-              value: ratio,
-              minHeight: 8,
-              color: AppColors.primary,
-              backgroundColor: AppColors.border,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          const _QuoteBox(text: 'Small steps every day.'),
-          const SizedBox(height: AppSpacing.lg),
-          if (habits.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xxl),
-              child: Text(
-                'Nothing scheduled for today.\nTap + to add a habit.',
-                textAlign: TextAlign.center,
-                style: AppTextStyles.body.copyWith(
-                  color: AppColors.textSecondary,
+            )
+          // One ListView for the whole page, so it scrolls on small phones.
+          : ListView(
+              padding: AppSpacing.listPadding,
+              children: [
+                Text(_greeting, style: AppTextStyles.title),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '$doneCount of ${habits.length} done',
+                        style: AppTextStyles.caption,
+                      ),
+                    ),
+                    Text(
+                      '${(ratio * 100).round()}%',
+                      style: AppTextStyles.caption,
+                    ),
+                  ],
                 ),
-              ),
+                const SizedBox(height: AppSpacing.xs),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                  child: LinearProgressIndicator(
+                    value: ratio,
+                    minHeight: 8,
+                    color: AppColors.primary,
+                    backgroundColor: AppColors.border,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                const _QuoteBox(text: 'Small steps every day.'),
+                const SizedBox(height: AppSpacing.lg),
+                if (habitState.habits.isEmpty)
+                  LoadStateView.empty(
+                    icon: Icons.eco_outlined,
+                    message:
+                        'No habits yet.\nAdd your first habit to get started.',
+                    actionLabel: 'Add a habit',
+                    onAction: _addHabit,
+                  )
+                else if (habits.isEmpty)
+                  const LoadStateView.empty(
+                    icon: Icons.event_available_outlined,
+                    message:
+                        'Nothing scheduled for today.\nEnjoy your free day!',
+                  ),
+                for (final habit in habits) ...[
+                  _buildHabitCard(habit, today),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+              ],
             ),
-          for (final habit in habits) ...[
-            _buildHabitCard(habit, today),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-        ],
-      ),
     );
   }
 

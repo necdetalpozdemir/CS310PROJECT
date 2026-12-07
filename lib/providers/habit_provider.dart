@@ -12,7 +12,7 @@ import '../services/habit_service.dart';
 /// others without a manual refresh.
 class HabitProvider extends ChangeNotifier {
   HabitProvider({HabitService? habitService})
-      : _habitService = habitService ?? HabitService();
+    : _habitService = habitService ?? HabitService();
 
   final HabitService _habitService;
   StreamSubscription<List<Habit>>? _habitsSub;
@@ -50,20 +50,22 @@ class HabitProvider extends ChangeNotifier {
       return;
     }
     _isLoading = true;
-    _habitsSub = _habitService.watchHabits(uid).listen(
-      (habits) {
-        _habits = habits;
-        _isLoading = false;
-        _error = null;
-        notifyListeners();
-      },
-      onError: (Object error) {
-        debugPrint('Could not load habits: $error');
-        _isLoading = false;
-        _error = 'Could not load your habits. Check your connection.';
-        notifyListeners();
-      },
-    );
+    _habitsSub = _habitService
+        .watchHabits(uid)
+        .listen(
+          (habits) {
+            _habits = habits;
+            _isLoading = false;
+            _error = null;
+            notifyListeners();
+          },
+          onError: (Object error) {
+            debugPrint('Could not load habits: $error');
+            _isLoading = false;
+            _error = 'Could not load your habits. Check your connection.';
+            notifyListeners();
+          },
+        );
   }
 
   /// Called by the Retry button of an error state.
