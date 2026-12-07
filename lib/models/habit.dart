@@ -91,6 +91,15 @@ class Habit {
     'Sun',
   ];
 
+  /// How a day is saved in Firestore's `completedDates`, e.g. "2026-12-07".
+  /// Text instead of a Timestamp, so time zones can never move a check-in
+  /// to another day.
+  static String dateKey(DateTime date) {
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    return '${date.year}-$month-$day';
+  }
+
   /// Removes the time, so two moments on the same day compare as equal.
   static DateTime dateOnly(DateTime date) =>
       DateTime(date.year, date.month, date.day);
