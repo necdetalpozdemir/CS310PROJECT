@@ -27,9 +27,13 @@ class _TodayScreenState extends State<TodayScreen> {
   String get _greeting {
     final hour = DateTime.now().hour;
     final firstName = context.watch<AuthProvider>().user?.firstName ?? '';
-    if (hour < 12) return 'Good morning, $firstName';
-    if (hour < 18) return 'Good afternoon, $firstName';
-    return 'Good evening, $firstName';
+    final period = hour < 12
+        ? 'Good morning'
+        : hour < 18
+            ? 'Good afternoon'
+            : 'Good evening';
+    // Without a name, show only the greeting instead of a trailing comma.
+    return firstName.isEmpty ? period : '$period, $firstName';
   }
 
   void _toggle(Habit habit) {
