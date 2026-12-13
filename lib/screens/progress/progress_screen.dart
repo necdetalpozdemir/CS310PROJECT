@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../data/habit_data.dart';
 import '../../models/habit.dart';
+import '../../providers/habit_provider.dart';
+import '../../routes.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_spacing.dart';
 import '../../utils/app_text_styles.dart';
 import '../../utils/date_labels.dart';
+import '../../widgets/load_state_view.dart';
 import '../../widgets/month_calendar.dart';
 import '../../widgets/stat_tile.dart';
 import '../../widgets/week_bar_chart.dart';
@@ -36,11 +39,11 @@ class ProgressScreen extends StatefulWidget {
 class _ProgressScreenState extends State<ProgressScreen> {
   _Week _week = _Week.thisWeek;
 
-  /// Counts the habits that existed and were scheduled on [day].
-  _DayCount _countFor(DateTime day) {
+  /// Counts the [habits] that existed and were scheduled on [day].
+  _DayCount _countFor(List<Habit> habits, DateTime day) {
     var scheduled = 0;
     var done = 0;
-    for (final habit in HabitData.habits) {
+    for (final habit in habits) {
       if (day.isBefore(habit.createdAt) || !habit.isScheduledOn(day)) continue;
       scheduled++;
       if (habit.isDoneOn(day)) done++;
@@ -49,11 +52,48 @@ class _ProgressScreenState extends State<ProgressScreen> {
   }
 
   /// Like [_countFor], but null for days after [today].
-  _DayCount? _countIfPast(DateTime day, DateTime today) =>
-      day.isAfter(today) ? null : _countFor(day);
+  _DayCount? _countIfPast(List<Habit> habits, DateTime day, DateTime today) =>
+      day.isAfter(today) ? null : _countFor(habits, day);
+
+  /// The Progress app bar with [child] centred under it. Scrollable,
+  /// so the message never overflows on a small phone.
+  Widget _page(Widget child) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Progress')),
+      body: Center(child: SingleChildScrollView(child: child)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    // watch: a check-in on Today or Habit Detail redraws this screen too.
+    final habitState = context.watch<HabitProvider>();
+    final habits = habitState.habits;
+
+    // Without data there is nothing to count, so these states replace
+    // the whole page (no empty chart or calendar).
+    if (habitState.isLoading) {
+      return _page(const LoadStateView.loading());
+    }
+    if (habitState.error != null) {
+      return _page(
+        LoadStateView.error(
+          message: habitState.error!,
+          onRetry: habitState.retry,
+        ),
+      );
+    }
+    if (habits.isEmpty) {
+      return _page(
+        LoadStateView.empty(
+          icon: Icons.insights_outlined,
+          message: 'No habits yet.\nAdd a habit to see your progress here.',
+          actionLabel: 'Add a habit',
+          onAction: () => Navigator.pushNamed(context, AppRoutes.addHabit),
+        ),
+      );
+    }
+
     final today = Habit.dateOnly(DateTime.now());
     // weekday: Monday = 1, so this goes back to this week's Monday.
     final thisMonday = DateTime(
@@ -69,6 +109,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final week = <_DayCount?>[
       for (var i = 0; i < 7; i++)
         _countIfPast(
+          habits,
           DateTime(monday.year, monday.month, monday.day + i),
           today,
         ),
@@ -88,7 +129,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final allDone = <int>{};
     final partlyDone = <int>{};
     for (var d = 1; d <= today.day; d++) {
-      final count = _countFor(DateTime(today.year, today.month, d));
+      final count = _countFor(habits, DateTime(today.year, today.month, d));
       if (count.done == 0) continue;
       (count.done == count.scheduled ? allDone : partlyDone).add(d);
     }
