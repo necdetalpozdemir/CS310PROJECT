@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../data/habit_data.dart';
 import '../../models/habit.dart';
+import '../../providers/habit_provider.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_spacing.dart';
 import '../../utils/app_text_styles.dart';
@@ -28,8 +30,10 @@ class HabitDetailScreen extends StatefulWidget {
 }
 
 class _HabitDetailScreenState extends State<HabitDetailScreen> {
-  // Short name, so we don't have to write widget.habit everywhere.
-  Habit get _habit => widget.habit;
+  /// The newest copy of this habit. widget.habit is only the copy we
+  /// were opened with: after every check-in Firestore sends a new Habit
+  /// object, so build() looks the habit up again by its id.
+  late Habit _habit = widget.habit;
 
   /// Days of this month that are done, as day numbers for MonthCalendar.
   Set<int> _doneDaysIn(DateTime month) => {
@@ -63,8 +67,20 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
     return scheduled == 0 ? 0 : (done * 100 / scheduled).round();
   }
 
-  void _toggleToday() {
-    setState(() => HabitData.toggleDone(_habit, DateTime.now()));
+  /// Same as the check-in on Today: no setState, the habits stream
+  /// brings the new version and build() picks it up.
+  Future<void> _toggleToday() async {
+    final saved = await context.read<HabitProvider>().toggleDone(
+      _habit,
+      DateTime.now(),
+    );
+    if (!saved && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not save your check-in. Try again.'),
+        ),
+      );
+    }
   }
 
   Future<void> _edit() async {
@@ -98,6 +114,14 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // watch: rebuild when the habits change, then find this habit by id.
+    // If it is gone (e.g. just deleted), keep showing the last copy.
+    final habits = context.watch<HabitProvider>().habits;
+    _habit = habits.firstWhere(
+      (habit) => habit.id == widget.habit.id,
+      orElse: () => _habit,
+    );
+
     final today = Habit.dateOnly(DateTime.now());
     final doneToday = _habit.isDoneOn(today);
     final scheduledToday = _habit.isScheduledOn(today);
