@@ -1,4 +1,8 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+
+import '../data/habit_data.dart';
+import '../utils/app_colors.dart';
 
 /// One habit of the user.
 ///
@@ -39,6 +43,44 @@ class Habit {
   /// Days on which the habit was checked off (time part removed).
   final Set<DateTime> completedDates;
 
+  /// Builds a habit from a Firestore document at `users/{uid}/habits/{id}`.
+  /// Missing or wrong-typed fields fall back to safe defaults, so an
+  /// incomplete document never crashes the app.
+  factory Habit.fromMap(String id, Map<String, dynamic>? map) {
+    final data = map ?? const <String, dynamic>{};
+    final icon = data['icon'];
+    final days = data['days'];
+    final created = data['createdAt'];
+    final completed = data['completedDates'];
+
+    // Only real weekdays (1–7). An empty schedule would break
+    // frequencyLabel, so it falls back to every day.
+    final scheduled = days is List
+        ? days.whereType<int>().where((day) => day >= 1 && day <= 7).toSet()
+        : <int>{};
+
+    return Habit(
+      id: id,
+      name: data['name'] is String ? data['name'] as String : 'Untitled habit',
+      icon: icon is int && icon >= 0 && icon < HabitData.icons.length
+          ? HabitData.icons[icon]
+          : HabitData.icons.first,
+      color: data['color'] is int ? Color(data['color'] as int) : AppColors.primary,
+      dailyGoal: data['dailyGoal'] is num ? (data['dailyGoal'] as num).toInt() : null,
+      goalUnit: data['goalUnit'] is String ? data['goalUnit'] as String : null,
+      days: scheduled.isEmpty ? HabitData.everyDay : scheduled,
+      createdAt: created is Timestamp ? created.toDate() : DateTime.now(),
+      // Saved as "2026-12-07"; unreadable entries are skipped.
+      completedDates: completed is List
+          ? completed
+                .whereType<String>()
+                .map(DateTime.tryParse)
+                .whereType<DateTime>()
+                .toSet()
+          : null,
+    );
+  }
+
   static const List<String> weekdayNames = [
     'Mon',
     'Tue',
@@ -48,6 +90,15 @@ class Habit {
     'Sat',
     'Sun',
   ];
+
+  /// How a day is saved in Firestore's `completedDates`, e.g. "2026-12-07".
+  /// Text instead of a Timestamp, so time zones can never move a check-in
+  /// to another day.
+  static String dateKey(DateTime date) {
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    return '${date.year}-$month-$day';
+  }
 
   /// Removes the time, so two moments on the same day compare as equal.
   static DateTime dateOnly(DateTime date) =>
