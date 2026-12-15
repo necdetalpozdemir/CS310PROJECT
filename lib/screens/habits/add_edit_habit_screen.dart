@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../data/habit_data.dart';
 import '../../models/habit.dart';
+import '../../providers/habit_provider.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_spacing.dart';
 import '../../utils/app_text_styles.dart';
@@ -11,6 +13,7 @@ import '../../widgets/primary_button.dart';
 
 /// One form for both adding and editing.
 /// With a [habit] it opens in edit mode, with every field pre-filled.
+/// Saving writes to Firestore through [HabitProvider].
 class AddEditHabitScreen extends StatefulWidget {
   const AddEditHabitScreen({super.key, this.habit});
 
@@ -30,7 +33,7 @@ class _AddEditHabitScreenState extends State<AddEditHabitScreen> {
   late bool _everyDay;
   late Set<int> _selectedDays;
   bool _showDaysError = false;
-  bool _isSaved = false;
+  bool _isSaving = false;
 
   bool get _isEditing => widget.habit != null;
 
@@ -76,45 +79,60 @@ class _AddEditHabitScreenState extends State<AddEditHabitScreen> {
   }
 
   Future<void> _save() async {
-    if (_isSaved) return;
+    if (_isSaving) return;
 
     final isFormValid = _formKey.currentState!.validate();
     final hasDays = _everyDay || _selectedDays.isNotEmpty;
     setState(() => _showDaysError = !hasDays);
     if (!isFormValid || !hasDays) return;
 
-    _isSaved = true;
-    final name = _nameController.text.trim();
-    final goalText = _goalController.text.trim();
-    final goal = goalText.isEmpty ? null : int.parse(goalText);
-    final days = _everyDay ? HabitData.everyDay : _selectedDays;
+    setState(() => _isSaving = true);
+    final habit = _habitFromForm();
+    final habits = context.read<HabitProvider>();
+    final saved = _isEditing
+        ? await habits.updateHabit(habit)
+        : await habits.addHabit(habit);
+    if (!mounted) return;
 
-    final Habit saved;
-    if (widget.habit case final habit?) {
-      habit
-        ..name = name
-        ..dailyGoal = goal
-        ..goalUnit = goal == null ? null : habit.goalUnit
-        ..icon = _icon
-        ..color = _color
-        ..days = {...days};
-      HabitData.saved();
-      saved = habit;
-    } else {
-      saved = Habit(
-        id: HabitData.newId(),
-        name: name,
-        dailyGoal: goal,
-        icon: _icon,
-        color: _color,
-        days: days,
-        createdAt: DateTime.now(),
-      );
-      HabitData.add(saved);
+    if (!saved) {
+      // Stay on the form, so nothing the user typed is lost.
+      setState(() => _isSaving = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not save the habit. Check your connection and try again.',
+            ),
+          ),
+        );
+      return;
     }
 
-    await _showSavedDialog(saved);
+    await _showSavedDialog(habit);
     if (mounted) Navigator.pop(context);
+  }
+
+  /// A new Habit built from the form. When editing, the original habit is
+  /// not changed here: it keeps its id, creation date and check-ins, and
+  /// the screens update when Firestore sends the saved version back.
+  Habit _habitFromForm() {
+    final goalText = _goalController.text.trim();
+    final goal = goalText.isEmpty ? null : int.parse(goalText);
+    final original = widget.habit;
+
+    return Habit(
+      // A new habit gets its id from Firestore when it is saved.
+      id: original?.id ?? '',
+      name: _nameController.text.trim(),
+      dailyGoal: goal,
+      goalUnit: goal == null ? null : original?.goalUnit,
+      icon: _icon,
+      color: _color,
+      days: _everyDay ? HabitData.everyDay : _selectedDays,
+      createdAt: original?.createdAt ?? DateTime.now(),
+      completedDates: original?.completedDates,
+    );
   }
 
   Future<void> _showSavedDialog(Habit habit) {
@@ -166,7 +184,12 @@ class _AddEditHabitScreenState extends State<AddEditHabitScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(_isEditing ? 'Edit habit' : 'New habit'),
-        actions: [TextButton(onPressed: _save, child: const Text('Save'))],
+        actions: [
+          TextButton(
+            onPressed: _isSaving ? null : _save,
+            child: const Text('Save'),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Form(
@@ -241,8 +264,11 @@ class _AddEditHabitScreenState extends State<AddEditHabitScreen> {
               ],
               const SizedBox(height: AppSpacing.xl),
               PrimaryButton(
-                label: _isEditing ? 'Save changes' : 'Save habit',
-                onPressed: _save,
+                label: _isSaving
+                    ? 'Saving...'
+                    : (_isEditing ? 'Save changes' : 'Save habit'),
+                // Disabled while saving, so one tap saves only once.
+                onPressed: _isSaving ? null : _save,
               ),
             ],
           ),
