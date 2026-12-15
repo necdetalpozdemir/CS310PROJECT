@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/habit_data.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/habit_provider.dart';
 import '../../models/habit.dart';
@@ -32,8 +31,8 @@ class _TodayScreenState extends State<TodayScreen> {
     final period = hour < 12
         ? 'Good morning'
         : hour < 18
-            ? 'Good afternoon'
-            : 'Good evening';
+        ? 'Good afternoon'
+        : 'Good evening';
     // Without a name, show only the greeting instead of a trailing comma.
     return firstName.isEmpty ? period : '$period, $firstName';
   }
@@ -61,20 +60,21 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 
   Future<void> _openDetail(Habit habit) async {
-    // Habit Detail returns the habit's old index if it was deleted there.
-    final removedAt = await Navigator.push<int>(
+    // Habit Detail returns true if the habit was deleted there.
+    // No setState: the habits stream already brings the new list.
+    final deleted = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => HabitDetailScreen(habit: habit)),
     );
-    if (!mounted) return;
-    // The habit may have been checked off, edited or deleted there.
-    setState(() {});
-    if (removedAt != null) _showUndo(habit, removedAt);
+    if (mounted && deleted == true) _showUndo(habit);
   }
 
-  /// Same Undo snackbar as on My Habits.
-  void _showUndo(Habit habit, int index) {
+  /// Same Undo snackbar as on My Habits: UNDO puts the habit back in
+  /// Firestore with the same id and check-ins.
+  void _showUndo(Habit habit) {
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    // Read the provider now: the snackbar may outlive this context.
+    final habits = context.read<HabitProvider>();
     final bar = messenger.showSnackBar(
       SnackBar(
         content: Text(
@@ -89,9 +89,15 @@ class _TodayScreenState extends State<TodayScreen> {
         persist: false,
         action: SnackBarAction(
           label: 'UNDO',
-          onPressed: () {
-            HabitData.restore(habit, index);
-            if (mounted) setState(() {});
+          onPressed: () async {
+            final restored = await habits.restoreHabit(habit);
+            if (!restored) {
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text('Could not bring "${habit.name}" back.'),
+                ),
+              );
+            }
           },
         ),
       ),
