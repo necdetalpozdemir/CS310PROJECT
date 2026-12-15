@@ -7,8 +7,8 @@ import '../utils/app_colors.dart';
 /// One habit of the user.
 ///
 /// Streaks are calculated from [completedDates], so they are never stored
-/// separately and cannot get out of sync. In Step 3 this class will be
-/// saved to and loaded from Firestore.
+/// separately and cannot get out of sync. Saved to and loaded from
+/// Firestore at `users/{uid}/habits/{id}` with [toMap] and [Habit.fromMap].
 class Habit {
   Habit({
     required this.id,
@@ -79,6 +79,24 @@ class Habit {
                 .toSet()
           : null,
     );
+  }
+
+  /// The Firestore document for this habit. It uses the same field names
+  /// and formats that [Habit.fromMap] reads. The id is the document id,
+  /// so it is not stored inside the document.
+  Map<String, dynamic> toMap() {
+    final iconIndex = HabitData.icons.indexOf(icon);
+    return {
+      'name': name,
+      // Icons are saved as their position in HabitData.icons.
+      'icon': iconIndex < 0 ? 0 : iconIndex,
+      'color': color.toARGB32(),
+      'dailyGoal': dailyGoal,
+      'goalUnit': goalUnit,
+      'days': days.toList()..sort(),
+      'createdAt': Timestamp.fromDate(createdAt),
+      'completedDates': completedDates.map(dateKey).toList()..sort(),
+    };
   }
 
   static const List<String> weekdayNames = [
