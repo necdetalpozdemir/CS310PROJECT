@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/habit_data.dart';
 import '../../models/habit.dart';
 import '../../providers/habit_provider.dart';
 import '../../routes.dart';
@@ -57,19 +56,23 @@ class _MyHabitsScreenState extends State<MyHabitsScreen> {
   }
 
   Future<void> _openDetail(Habit habit) async {
-    // Habit Detail returns the habit's old index if it was deleted there.
-    final removedAt = await Navigator.push<int>(
+    // Habit Detail returns a value only when the habit was deleted there.
+    final deleted = await Navigator.push<Object?>(
       context,
       MaterialPageRoute(builder: (_) => HabitDetailScreen(habit: habit)),
     );
-    if (!mounted) return;
-    setState(() {});
-    if (removedAt != null) _showUndo(habit, removedAt);
+    if (mounted && deleted != null) _showUndo(habit);
   }
 
   // Lifts the snackbar above the floating "+" button.
   EdgeInsets get _snackBarMargin =>
       const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, 80);
+
+  void _showMessage(ScaffoldMessengerState messenger, String message) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message), margin: _snackBarMargin));
+  }
 
   Future<void> _deleteHabit(Habit habit) async {
     final streak = habit.currentStreak;
@@ -86,14 +89,22 @@ class _MyHabitsScreenState extends State<MyHabitsScreen> {
     );
     if (!confirmed || !mounted) return;
 
-    late final int index;
-    setState(() => index = HabitData.remove(habit));
-    _showUndo(habit, index);
+    final messenger = ScaffoldMessenger.of(context);
+    final deleted = await context.read<HabitProvider>().deleteHabit(habit);
+    if (!mounted) return;
+    if (!deleted) {
+      _showMessage(messenger, 'Could not delete "${habit.name}". Try again.');
+      return;
+    }
+    // The card disappears by itself when Firestore sends the new list.
+    _showUndo(habit);
   }
 
-  /// Shows '"Gym" removed' with an UNDO button that puts the habit back.
-  void _showUndo(Habit habit, int index) {
+  /// Shows '"Gym" removed' with an UNDO button that puts the habit back
+  /// in Firestore, with the same id and check-ins.
+  void _showUndo(Habit habit) {
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    final habits = context.read<HabitProvider>();
     final bar = messenger.showSnackBar(
       SnackBar(
         content: Text(
@@ -106,9 +117,11 @@ class _MyHabitsScreenState extends State<MyHabitsScreen> {
         persist: false,
         action: SnackBarAction(
           label: 'UNDO',
-          onPressed: () {
-            HabitData.restore(habit, index);
-            if (mounted) setState(() {});
+          onPressed: () async {
+            final restored = await habits.restoreHabit(habit);
+            if (!restored) {
+              _showMessage(messenger, 'Could not bring "${habit.name}" back.');
+            }
           },
         ),
       ),
