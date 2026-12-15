@@ -1,44 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myhabits/data/habit_data.dart';
 import 'package:myhabits/models/habit.dart';
 import 'package:myhabits/providers/habit_provider.dart';
-import 'package:myhabits/services/habit_service.dart';
 
-/// Stands in for Firestore: remembers every write and can be told to fail.
-class FakeHabitService extends HabitService {
-  final habitsStream = StreamController<List<Habit>>.broadcast();
-  final calls = <String>[];
-  bool fail = false;
-
-  @override
-  Stream<List<Habit>> watchHabits(String uid) => habitsStream.stream;
-
-  Future<void> _record(String call) async {
-    if (fail) throw Exception('Firestore refused the write');
-    calls.add(call);
-  }
-
-  @override
-  Future<String> addHabit(String uid, Habit habit) async {
-    await _record('add $uid ${habit.name}');
-    return 'new-id';
-  }
-
-  @override
-  Future<void> updateHabit(String uid, Habit habit) =>
-      _record('update $uid ${habit.id}');
-
-  @override
-  Future<void> deleteHabit(String uid, String habitId) =>
-      _record('delete $uid $habitId');
-
-  @override
-  Future<void> restoreHabit(String uid, Habit habit) =>
-      _record('restore $uid ${habit.id}');
-}
+import 'fake_habit_service.dart';
 
 Habit _habit(String id, String name) => Habit(
   id: id,
