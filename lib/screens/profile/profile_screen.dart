@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/habit_data.dart';
+import '../../models/habit.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/habit_provider.dart';
 import '../../routes.dart';
 import '../../services/settings_service.dart';
 import '../../utils/app_colors.dart';
@@ -92,10 +93,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _showMessage('Reminder set for ${picked.format(context)}');
   }
 
-  /// Longest current streak among the habits.
-  int _bestStreak() {
+  /// Longest streak any of the user's habits has reached.
+  int _bestStreak(List<Habit> habits) {
     var best = 0;
-    for (final habit in HabitData.habits) {
+    for (final habit in habits) {
       if (habit.bestStreak > best) best = habit.bestStreak;
     }
     return best;
@@ -154,6 +155,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // Rebuilds whenever the Firestore profile changes.
     final auth = context.watch<AuthProvider>();
     final user = auth.user;
+    // The same Firestore habits that Today and My Habits show.
+    final habitState = context.watch<HabitProvider>();
+    // Show a dash instead of a misleading 0 while the habits load.
+    final statsReady = !habitState.isLoading && habitState.error == null;
     if (user == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -198,14 +203,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               Expanded(
                 child: StatTile(
-                  value: '${HabitData.habits.length}',
+                  value: statsReady ? '${habitState.habits.length}' : '–',
                   label: 'habits',
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: StatTile(
-                  value: '${_bestStreak()}',
+                  value: statsReady ? '${_bestStreak(habitState.habits)}' : '–',
                   label: 'best streak',
                 ),
               ),
