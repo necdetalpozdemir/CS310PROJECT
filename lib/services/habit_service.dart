@@ -40,4 +40,35 @@ class HabitService {
           : FieldValue.arrayRemove([key]),
     });
   }
+
+  /// Saves a new habit from the Add Habit form and returns its new id.
+  /// Firestore picks the id, so the id inside [habit] is not used.
+  Future<String> addHabit(String uid, Habit habit) async {
+    final doc = _habits(uid).doc();
+    await doc.set(habit.toMap());
+    return doc.id;
+  }
+
+  /// Saves the changes from the Edit Habit form.
+  ///
+  /// Only the fields the form can change are written. Check-ins and the
+  /// creation date stay as they are, so a check-in saved on another screen
+  /// at the same time is never overwritten.
+  Future<void> updateHabit(String uid, Habit habit) {
+    final map = habit.toMap()
+      ..remove('createdAt')
+      ..remove('completedDates');
+    return _habits(uid).doc(habit.id).update(map);
+  }
+
+  /// Deletes a habit and its check-ins.
+  Future<void> deleteHabit(String uid, String habitId) {
+    return _habits(uid).doc(habitId).delete();
+  }
+
+  /// Puts a deleted habit back with the same id and all of its check-ins.
+  /// Used by the Undo button after a delete.
+  Future<void> restoreHabit(String uid, Habit habit) {
+    return _habits(uid).doc(habit.id).set(habit.toMap());
+  }
 }
