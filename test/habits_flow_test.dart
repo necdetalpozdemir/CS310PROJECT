@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 
 import 'package:myhabits/data/habit_data.dart';
 import 'package:myhabits/models/app_user.dart';
+import 'package:myhabits/models/habit.dart';
 import 'package:myhabits/providers/auth_provider.dart';
+import 'package:myhabits/providers/habit_provider.dart';
 import 'package:myhabits/routes.dart';
 import 'package:myhabits/screens/auth/signup_screen.dart';
 import 'package:myhabits/screens/habits/add_edit_habit_screen.dart';
@@ -13,9 +15,19 @@ import 'package:myhabits/services/auth_service.dart';
 import 'package:myhabits/utils/app_theme.dart';
 
 import 'fake_auth.dart';
+import 'fake_habit_service.dart';
 
-Widget _app(Widget home) => ChangeNotifierProvider<AuthProvider>(
-  create: (_) => fakeAuthProvider(),
+/// A signed-in user whose habits come from [service] instead of Firestore.
+HabitProvider _habitsFrom(FakeHabitService service) =>
+    HabitProvider(habitService: service)..setUser('user-1');
+
+Widget _app(Widget home, {HabitProvider? habits}) => MultiProvider(
+  providers: [
+    ChangeNotifierProvider<AuthProvider>(create: (_) => fakeAuthProvider()),
+    ChangeNotifierProvider<HabitProvider>(
+      create: (_) => habits ?? _habitsFrom(FakeHabitService(habits: [])),
+    ),
+  ],
   child: MaterialApp(
     theme: AppTheme.light,
     routes: {
@@ -25,6 +37,35 @@ Widget _app(Widget home) => ChangeNotifierProvider<AuthProvider>(
     home: home,
   ),
 );
+
+/// Two saved habits; "Study for 1 hour" has check-ins.
+List<Habit> _savedHabits() => [
+  Habit(
+    id: 'study',
+    name: 'Study for 1 hour',
+    icon: HabitData.icons[1],
+    color: const Color(0xFF7B5CD6),
+    days: const {1, 2, 3, 4, 5},
+    createdAt: DateTime(2026, 12, 1),
+    dailyGoal: 60,
+    goalUnit: 'minutes',
+    completedDates: {DateTime(2026, 12, 2), DateTime(2026, 12, 3)},
+  ),
+  Habit(
+    id: 'gym',
+    name: 'Gym',
+    icon: HabitData.icons[4],
+    color: const Color(0xFFD9534F),
+    days: const {1, 3, 5},
+    createdAt: DateTime(2026, 12, 2),
+  ),
+];
+
+void _phoneSize(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1170, 2532);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+}
 
 void main() {
   test('placeholder habits have the streaks from the wireframes', () {
@@ -40,30 +81,144 @@ void main() {
     expect(byName['Gym']!.frequencyLabel, 'Mon · Wed · Fri');
   });
 
-  testWidgets('delete asks first and Undo restores the habit', (tester) async {
-    tester.view.physicalSize = const Size(1170, 2532);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'delete asks first, removes from Firestore and Undo restores it',
+    (tester) async {
+      _phoneSize(tester);
+      final service = FakeHabitService(habits: _savedHabits());
+      await tester.pumpWidget(
+        _app(const MyHabitsScreen(), habits: _habitsFrom(service)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Gym'), findsOneWidget);
 
-    await tester.pumpWidget(_app(const MyHabitsScreen()));
-    final before = HabitData.habits.length;
+      await tester.tap(find.byTooltip('Delete Gym'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(service.stored.length, 2);
 
-    await tester.tap(find.byTooltip('Delete Gym'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(HabitData.habits.length, before);
+      await tester.tap(find.byTooltip('Delete Gym'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expect(service.stored.map((habit) => habit.id), ['study']);
+      expect(find.text('Gym'), findsNothing);
+      expect(find.text('"Gym" removed'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Delete Gym'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
-    await tester.pumpAndSettle();
-    expect(HabitData.habits.length, before - 1);
+      await tester.tap(find.text('UNDO'));
+      await tester.pumpAndSettle();
+      expect(service.stored.map((habit) => habit.id), ['study', 'gym']);
+      expect(find.text('Gym'), findsOneWidget);
+    },
+  );
 
-    await tester.tap(find.text('UNDO'));
+  testWidgets('a new habit is saved to Firestore and shows up in the list', (
+    tester,
+  ) async {
+    _phoneSize(tester);
+    final service = FakeHabitService(habits: _savedHabits());
+    await tester.pumpWidget(
+      _app(const MyHabitsScreen(), habits: _habitsFrom(service)),
+    );
     await tester.pumpAndSettle();
-    expect(HabitData.habits.length, before);
-    expect(HabitData.habits.last.name, 'Gym');
+
+    await tester.tap(find.byTooltip('Add habit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Read 10 pages');
+    await tester.tap(find.text('Every day'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save habit'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Habit saved'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(service.calls, ['add user-1 Read 10 pages']);
+    expect(service.stored.last.isEveryDay, isTrue);
+    expect(find.text('Read 10 pages'), findsOneWidget);
+    expect(find.text('All (3)'), findsOneWidget);
+  });
+
+  testWidgets('editing saves the changes and keeps the check-ins', (
+    tester,
+  ) async {
+    _phoneSize(tester);
+    final service = FakeHabitService(habits: _savedHabits());
+    await tester.pumpWidget(
+      _app(const MyHabitsScreen(), habits: _habitsFrom(service)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Edit Study for 1 hour'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Study 2 hours');
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Study 2 hours'), findsOneWidget);
+    final saved = service.stored.firstWhere((habit) => habit.id == 'study');
+    expect(saved.name, 'Study 2 hours');
+    expect(saved.completedDates.length, 2);
+    expect(saved.goalUnit, 'minutes');
+  });
+
+  testWidgets('a failed save shows an error and keeps the form open', (
+    tester,
+  ) async {
+    _phoneSize(tester);
+    final service = FakeHabitService(habits: [])..fail = true;
+    await tester.pumpWidget(
+      _app(const AddEditHabitScreen(), habits: _habitsFrom(service)),
+    );
+    await tester.enterText(find.byType(TextFormField).first, 'Read');
+    await tester.tap(find.text('Every day'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save habit'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Could not save the habit. Check your connection and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Habit saved'), findsNothing);
+    expect(find.text('New habit'), findsOneWidget);
+    expect(service.stored, isEmpty);
+  });
+
+  testWidgets('My Habits shows loading, empty and error states', (
+    tester,
+  ) async {
+    _phoneSize(tester);
+    final service = FakeHabitService();
+    await tester.pumpWidget(
+      _app(const MyHabitsScreen(), habits: _habitsFrom(service)),
+    );
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    service.habitsStream.add([]);
+    await tester.pump();
+    expect(
+      find.text('No habits yet. Tap + to add your first one.'),
+      findsOneWidget,
+    );
+
+    service.habitsStream.addError(Exception('offline'));
+    await tester.pump();
+    expect(
+      find.text('Could not load your habits. Check your connection.'),
+      findsOneWidget,
+    );
+    expect(find.text('Retry'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await service.habitsStream.close();
   });
 
   testWidgets('form shows inline errors and edit is pre-filled', (
