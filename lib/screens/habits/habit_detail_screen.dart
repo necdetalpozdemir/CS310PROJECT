@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/habit_data.dart';
 import '../../models/habit.dart';
 import '../../providers/habit_provider.dart';
 import '../../utils/app_colors.dart';
@@ -105,11 +104,20 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
     );
     if (!confirmed || !mounted) return;
 
-    final index = HabitData.remove(_habit);
+    final deleted = await context.read<HabitProvider>().deleteHabit(_habit);
+    if (!mounted) return;
+    if (!deleted) {
+      // Stay on this screen so the user can try again.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not delete "${_habit.name}". Try again.'),
+        ),
+      );
+      return;
+    }
     // This screen closes now, so it can't offer Undo itself.
-    // It returns the old position instead; the screen we go back to
-    // shows the Undo snackbar and can rebuild its own list.
-    Navigator.pop(context, index);
+    // It returns true instead; the screen we go back to shows Undo.
+    Navigator.pop(context, true);
   }
 
   @override
