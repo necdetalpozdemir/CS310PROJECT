@@ -9,8 +9,7 @@ import '../../utils/validators.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/primary_button.dart';
 
-/// Opened from Profile > Change password. Firebase Auth first checks the
-/// current password (re-authentication) and then saves the new one.
+// Change password: log in again with the old one, then save the new one.
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({super.key});
 
@@ -47,8 +46,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     return null;
   }
 
-  /// validate() runs every validator and shows the errors under the fields.
-  /// A valid form is sent to Firebase; the screen closes only on success.
+  // Validate, then send to Firebase. Close only on success.
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
@@ -62,7 +60,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
     if (!success) {
-      // e.g. "Email or password is incorrect." for a wrong current password.
       messenger.showSnackBar(
         SnackBar(content: Text(auth.errorMessage ?? 'Could not update the password')),
       );

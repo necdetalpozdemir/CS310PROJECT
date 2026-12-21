@@ -1,6 +1,5 @@
-// Firebase settings for the myhabits-cs310 project.
-// These are public client keys (they only identify the project); access to
-// the data is protected by Firebase Auth and the Firestore security rules.
+// Firebase settings for myhabits-cs310.
+// Public client keys; the data is protected by the security rules.
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;

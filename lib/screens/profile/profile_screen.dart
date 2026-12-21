@@ -12,8 +12,7 @@ import '../../utils/app_text_styles.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/stat_tile.dart';
 
-/// Profile & Settings tab. Every row does something; there are no empty
-/// buttons (TA feedback).
+// Profile and settings tab.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -32,7 +31,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _loadReminder();
   }
 
-  /// Reads the reminder saved on the phone (SharedPreferences).
+  // Load the saved reminder.
   Future<void> _loadReminder() async {
     final saved = await _settings.loadReminder();
     if (!mounted) return;
@@ -52,8 +51,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  /// Opens a small form dialog and saves the new name to Firestore.
-  /// The profile is watched live, so the screen updates by itself.
+  // Save the new name to Firestore.
   Future<void> _editName() async {
     final auth = context.read<AuthProvider>();
     final newName = await showDialog<String>(
@@ -69,7 +67,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// Turning the switch on asks for a time first.
+  // Ask for a time before turning it on.
   Future<void> _toggleReminder(bool turnOn) async {
     if (!turnOn) {
       setState(() {
@@ -93,7 +91,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _showMessage('Reminder set for ${picked.format(context)}');
   }
 
-  /// Longest streak any of the user's habits has reached.
+  // Best streak among the user's habits.
   int _bestStreak(List<Habit> habits) {
     var best = 0;
     for (final habit in habits) {
@@ -118,8 +116,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// Asks for confirmation, then clears the navigation stack and opens
-  /// Log In, so the back button cannot reopen the app.
+  // Log out after confirming.
   Future<void> _logOut() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -141,9 +138,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
     if (!mounted || confirmed != true) return;
-    // Signing out makes AuthGate (the first route) show Welcome again.
-    // Every other screen is closed, so Back cannot reopen the app,
-    // and Log In is opened on top so the user can sign in again.
+    // Close all screens and open Log In, so Back can't return.
     final navigator = Navigator.of(context);
     await context.read<AuthProvider>().logOut();
     navigator.popUntil((route) => route.isFirst);
@@ -152,12 +147,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Rebuilds whenever the Firestore profile changes.
     final auth = context.watch<AuthProvider>();
     final user = auth.user;
-    // The same Firestore habits that Today and My Habits show.
     final habitState = context.watch<HabitProvider>();
-    // Show a dash instead of a misleading 0 while the habits load.
+    // Show '–' while loading.
     final statsReady = !habitState.isLoading && habitState.error == null;
     if (user == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -264,8 +257,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
-/// Shown above the profile when Firestore could not be reached.
-/// The name and email from the Auth account are still shown below it.
+// Shown when the profile can't load.
 class _ProfileErrorCard extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
@@ -285,7 +277,7 @@ class _ProfileErrorCard extends StatelessWidget {
   }
 }
 
-/// Round profile picture loaded from the internet (network image).
+// Profile picture from the internet.
 class _Avatar extends StatelessWidget {
   final String url;
 
@@ -304,7 +296,6 @@ class _Avatar extends StatelessWidget {
           width: size,
           height: size,
           fit: BoxFit.cover,
-          // Spinner while the image downloads.
           loadingBuilder: (context, child, progress) {
             if (progress == null) return child;
             return const Center(
@@ -315,7 +306,7 @@ class _Avatar extends StatelessWidget {
               ),
             );
           },
-          // Shown when there is no internet connection.
+          // No internet: show an icon.
           errorBuilder: (context, error, stackTrace) => const Icon(
             Icons.person,
             size: 48,
@@ -327,8 +318,7 @@ class _Avatar extends StatelessWidget {
   }
 }
 
-/// Dialog with a one-field form for changing the display name.
-/// It owns its TextEditingController, so it can dispose it safely.
+// Dialog to change the display name.
 class _EditNameDialog extends StatefulWidget {
   final String initialName;
 

@@ -1,6 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 
-/// Thrown by [AuthService] with a message that can be shown to the user.
+// Error with a message we can show to the user.
 class AuthException implements Exception {
   const AuthException(this.message);
 
@@ -10,18 +10,15 @@ class AuthException implements Exception {
   String toString() => message;
 }
 
-/// Every Firebase Authentication call of the app goes through this class,
-/// so the screens never talk to Firebase directly.
+// All Firebase Auth calls go through here.
 class AuthService {
   AuthService({FirebaseAuth? auth}) : _authOverride = auth;
 
-  // Looked up only when first used, so tests can replace this class
-  // without starting Firebase.
+  // Lazy, so tests can use a fake.
   final FirebaseAuth? _authOverride;
   FirebaseAuth get _auth => _authOverride ?? FirebaseAuth.instance;
 
-  /// Emits the user when they log in and null when they log out.
-  /// Firebase remembers the session, so a reopened app starts logged in.
+  // Sends the user on login, null on logout.
   Stream<User?> authStateChanges() => _auth.authStateChanges();
 
   User? get currentUser => _auth.currentUser;
@@ -52,8 +49,7 @@ class AuthService {
     return _guard(() => _auth.sendPasswordResetEmail(email: email.trim()));
   }
 
-  /// Firebase only changes a password after a recent login, so the user is
-  /// signed in again with the current password first.
+  // Firebase needs a recent login, so we log in again first.
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,
@@ -79,7 +75,7 @@ class AuthService {
     });
   }
 
-  /// Runs a Firebase call and turns its error codes into friendly messages.
+  // Turns Firebase error codes into readable messages.
   Future<T> _guard<T>(Future<T> Function() action) async {
     try {
       return await action();

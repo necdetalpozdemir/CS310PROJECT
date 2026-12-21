@@ -8,19 +8,18 @@ import 'providers/habit_provider.dart';
 import 'routes.dart';
 import 'utils/app_theme.dart';
 
-/// Firebase must be ready before the first screen is built.
+// Start Firebase before the app.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
   runApp(
-    // Providers sit above MaterialApp, so every screen can reach them.
+    // Providers above MaterialApp, so all screens can use them.
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
-        // Follows AuthProvider: when the user logs in or out, update()
-        // runs again and HabitProvider switches to that user's habits.
+        // HabitProvider follows the logged-in user.
         ChangeNotifierProxyProvider<AuthProvider, HabitProvider>(
           create: (_) => HabitProvider(),
           update: (_, auth, habits) => habits!..setUser(auth.uid),

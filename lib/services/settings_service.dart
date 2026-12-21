@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The daily reminder setting shown on Profile.
+// Daily reminder setting on Profile.
 class ReminderSetting {
   const ReminderSetting({required this.isOn, required this.time});
 
@@ -14,8 +14,7 @@ class ReminderSetting {
   );
 }
 
-/// Saves small app settings on the phone with SharedPreferences,
-/// so they are still there after the app is closed and opened again.
+// Saves settings on the phone (SharedPreferences).
 class SettingsService {
   static const _reminderOnKey = 'reminder_on';
   static const _reminderMinutesKey = 'reminder_minutes';
@@ -34,7 +33,7 @@ class SettingsService {
   Future<void> saveReminder(ReminderSetting setting) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_reminderOnKey, setting.isOn);
-    // Stored as minutes after midnight, e.g. 20:30 -> 1230.
+    // Saved as minutes, e.g. 20:30 -> 1230.
     await prefs.setInt(
       _reminderMinutesKey,
       setting.time.hour * 60 + setting.time.minute,

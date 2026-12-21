@@ -1,9 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// The signed-in user's profile, stored in Firestore at `users/{uid}`.
-///
-/// Firebase Auth keeps the email and password; this document keeps the
-/// extra information the app shows, like the display name.
+// User profile saved at users/{uid}.
 class AppUser {
   const AppUser({
     required this.uid,
@@ -12,33 +9,29 @@ class AppUser {
     this.createdAt,
   });
 
-  /// Same id as the Firebase Auth user, so each user owns exactly one document.
+  // Same id as the Firebase Auth user.
   final String uid;
 
-  /// The name typed on Sign Up or changed with "Edit display name".
+  // Name from Sign Up or Edit display name.
   final String name;
 
   final String email;
 
-  /// When the account was created. Null only until Firestore fills in the
-  /// server time.
+  // Set by Firestore when the user is created.
   final DateTime? createdAt;
 
-  /// The name shown in the app. Older accounts may not have a name yet,
-  /// so one is made from the email instead.
+  // If there is no name, make one from the email.
   String get displayName => name.trim().isNotEmpty ? name.trim() : nameFromEmail(email);
 
-  /// Used by the Today greeting, e.g. "Good morning, Alp".
+  // For the Today greeting.
   String get firstName => displayName.split(' ').first;
 
-  /// Network image used as the profile picture. ui-avatars draws the
-  /// initials of the name, so the picture follows the display name.
+  // Avatar with the user's initials.
   String get avatarUrl =>
       'https://ui-avatars.com/api/?name=${Uri.encodeComponent(displayName)}'
       '&size=256&background=3B6FD8&color=ffffff&bold=true';
 
-  /// Converts the user to the map that is saved in Firestore.
-  /// A new user gets the server's time as `createdAt`.
+  // Data saved to Firestore.
   Map<String, dynamic> toMap() {
     return {
       'uid': uid,
@@ -50,8 +43,7 @@ class AppUser {
     };
   }
 
-  /// Builds a user from a Firestore document. Missing or wrong-typed fields
-  /// fall back to safe defaults, so an incomplete document never crashes the app.
+  // Missing fields get safe defaults, so the app doesn't crash.
   factory AppUser.fromMap(String uid, Map<String, dynamic>? map) {
     final data = map ?? const <String, dynamic>{};
     final created = data['createdAt'];

@@ -7,8 +7,7 @@ import '../models/app_user.dart';
 import '../services/auth_service.dart';
 import '../services/user_service.dart';
 
-/// Holds who is logged in and their Firestore profile, and tells the
-/// screens to rebuild when either changes.
+// Keeps the logged-in user and their profile.
 class AuthProvider extends ChangeNotifier {
   AuthProvider({AuthService? authService, UserService? userService})
       : _authService = authService ?? AuthService(),
@@ -28,24 +27,23 @@ class AuthProvider extends ChangeNotifier {
   String? _errorMessage;
   String? _profileError;
 
-  /// True until Firebase reports whether a session was saved.
+  // True until Firebase checks for a saved session.
   bool get isInitializing => _isInitializing;
 
-  /// True while a log in / sign up / password request is running.
+  // True while a request is running.
   bool get isLoading => _isLoading;
 
-  /// The last error, ready to show in a SnackBar.
+  // Last error, shown in a SnackBar.
   String? get errorMessage => _errorMessage;
 
-  /// Set when the Firestore profile could not be loaded, e.g. offline.
+  // Set when the profile can't load (e.g. offline).
   String? get profileError => _profileError;
 
   bool get isLoggedIn => _firebaseUser != null;
 
   String? get uid => _firebaseUser?.uid;
 
-  /// The profile from Firestore. Until it arrives, a profile is built from
-  /// the Auth account, so screens always have a name and email to show.
+  // Until Firestore answers, use the email from Auth.
   AppUser? get user {
     final firebaseUser = _firebaseUser;
     if (firebaseUser == null) return null;
@@ -61,8 +59,7 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Listens to `users/{uid}`. A failed load is kept in [profileError],
-  /// so Profile can show it with a Retry button.
+  // Listen to users/{uid}. Errors go to profileError.
   void _watchProfile() {
     _userSub?.cancel();
     _profileError = null;
@@ -82,7 +79,7 @@ class AuthProvider extends ChangeNotifier {
     );
   }
 
-  /// Called by the Retry button on Profile.
+  // Retry button on Profile.
   void retryProfile() {
     _watchProfile();
     notifyListeners();
@@ -129,8 +126,7 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> logOut() => _authService.logOut();
 
-  /// Shows the loading state, runs the action and stores a friendly
-  /// error message if it fails. Returns true on success.
+  // Shows loading, runs the action, saves the error if it fails.
   Future<bool> _run(Future<void> Function() action) async {
     _isLoading = true;
     _errorMessage = null;

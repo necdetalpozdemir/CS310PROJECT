@@ -5,9 +5,7 @@ import '../../providers/auth_provider.dart';
 import '../main_shell.dart';
 import 'welcome_screen.dart';
 
-/// The first route of the app. It listens to [AuthProvider]:
-/// a saved session opens the app directly, otherwise Welcome is shown.
-/// Logging in or out rebuilds this widget, so it always shows the right screen.
+// First screen: shows the app if logged in, otherwise Welcome.
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 

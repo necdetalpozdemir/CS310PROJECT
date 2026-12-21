@@ -2,23 +2,22 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/app_user.dart';
 
-/// Reads and writes the `users/{uid}` documents in Firestore.
+// Reads and writes users/{uid} in Firestore.
 class UserService {
   UserService({FirebaseFirestore? firestore}) : _dbOverride = firestore;
 
-  // Looked up only when first used, so tests can replace this class
-  // without starting Firebase.
+  // Lazy, so tests can use a fake.
   final FirebaseFirestore? _dbOverride;
   FirebaseFirestore get _db => _dbOverride ?? FirebaseFirestore.instance;
 
   CollectionReference<Map<String, dynamic>> get _users => _db.collection('users');
 
-  /// Called once, right after Sign Up.
+  // Called after sign up.
   Future<void> createUser(AppUser user) {
     return _users.doc(user.uid).set(user.toMap());
   }
 
-  /// Live updates of one user's document; emits null if it does not exist.
+  // Live updates of the user document.
   Stream<AppUser?> watchUser(String uid) {
     return _users.doc(uid).snapshots().map(
           (snapshot) =>
@@ -26,7 +25,7 @@ class UserService {
         );
   }
 
-  /// merge: true also creates the document for accounts that don't have one.
+  // merge: also creates the document if it's missing.
   Future<void> updateName(String uid, String name) {
     return _users.doc(uid).set({'name': name.trim()}, SetOptions(merge: true));
   }
