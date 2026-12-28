@@ -109,7 +109,7 @@ class _AddEditHabitScreenState extends State<AddEditHabitScreen> {
       return;
     }
 
-    await _showSavedDialog(habit);
+    await _showSavedDialog(habit, savedOffline: habits.savedOffline);
     if (mounted) Navigator.pop(context);
   }
 
@@ -135,7 +135,7 @@ class _AddEditHabitScreenState extends State<AddEditHabitScreen> {
     );
   }
 
-  Future<void> _showSavedDialog(Habit habit) {
+  Future<void> _showSavedDialog(Habit habit, {required bool savedOffline}) {
     final schedule = habit.isEveryDay
         ? 'every day'
         : 'on ${habit.frequencyLabel}';
@@ -143,6 +143,9 @@ class _AddEditHabitScreenState extends State<AddEditHabitScreen> {
         ? '"${habit.name}" was updated.'
         : '"${habit.name}" was added and will appear on your Today screen '
               '$schedule.';
+    const offlineNote =
+        '\n\nYou seem to be offline. The habit is saved on this device and '
+        'will be sent when you are back online.';
 
     return showDialog<void>(
       context: context,
@@ -160,7 +163,7 @@ class _AddEditHabitScreenState extends State<AddEditHabitScreen> {
         ),
         title: const Text('Habit saved', style: AppTextStyles.title),
         content: Text(
-          message,
+          savedOffline ? '$message$offlineNote' : message,
           style: AppTextStyles.body,
           textAlign: TextAlign.center,
         ),

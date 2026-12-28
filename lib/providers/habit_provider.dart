@@ -89,51 +89,54 @@ class HabitProvider extends ChangeNotifier {
     }
   }
 
+  /// How long a save waits for Firestore before the app moves on.
+  static const saveTimeout = Duration(seconds: 2);
+
+  bool _savedOffline = false;
+
+  /// True when the last save is on this device but not in Firestore yet.
+  bool get savedOffline => _savedOffline;
+
   // The methods below save to Firestore and return true on success, or
   // false if there is no signed-in user or Firestore refused the change.
+  // Without a connection they also return true: Firestore keeps the change
+  // on the device and sends it when the connection is back.
   // The habit list itself is not changed here: Firestore sends the new
   // list through watchHabits, so every screen updates the same way.
 
   /// Saves a new habit from the Add Habit form.
   Future<bool> addHabit(Habit habit) {
-    return _save('add habit', (uid) => _habitService.addHabit(uid, habit));
+    return _save((uid) => _habitService.addHabit(uid, habit));
   }
 
   /// Saves the changes from the Edit Habit form.
   Future<bool> updateHabit(Habit habit) {
-    return _save(
-      'update habit',
-      (uid) => _habitService.updateHabit(uid, habit),
-    );
+    return _save((uid) => _habitService.updateHabit(uid, habit));
   }
 
   /// Deletes a habit (trash icon on My Habits).
   Future<bool> deleteHabit(Habit habit) {
-    return _save(
-      'delete habit',
-      (uid) => _habitService.deleteHabit(uid, habit.id),
-    );
+    return _save((uid) => _habitService.deleteHabit(uid, habit.id));
   }
 
   /// Puts a deleted habit back with its check-ins (Undo).
   Future<bool> restoreHabit(Habit habit) {
-    return _save(
-      'restore habit',
-      (uid) => _habitService.restoreHabit(uid, habit),
-    );
+    return _save((uid) => _habitService.restoreHabit(uid, habit));
   }
 
-  Future<bool> _save(
-    String action,
-    Future<void> Function(String uid) write,
-  ) async {
+  Future<bool> _save(Future<void> Function(String uid) write) async {
     final uid = _uid;
     if (uid == null) return false;
+    _savedOffline = false;
     try {
-      await write(uid);
+      // Offline, this future does not complete until the connection is
+      // back, so waiting without a limit would leave the form on "Saving...".
+      await write(uid).timeout(saveTimeout);
       return true;
-    } catch (e) {
-      debugPrint('Could not $action: $e');
+    } on TimeoutException {
+      _savedOffline = true;
+      return true;
+    } catch (_) {
       return false;
     }
   }
