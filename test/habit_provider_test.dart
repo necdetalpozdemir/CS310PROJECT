@@ -95,29 +95,51 @@ void main() {
     expect(habits.savedOffline, isFalse);
   });
 
-  test('a cached list is shown and marked until the server answers', () async {
+  testWidgets('a cached list is marked until the server answers', (
+    tester,
+  ) async {
     provider.setUser('user-1');
 
     // Offline: Firestore sends the list saved on the phone.
     service.fromCache = true;
     service.habitsStream.add([_habit('h1', 'Read')]);
-    await Future<void>.delayed(Duration.zero);
+    await tester.pump(HabitProvider.offlineDelay);
     expect(provider.habits.map((habit) => habit.name), ['Read']);
     expect(provider.isFromCache, isTrue);
 
     // Back online: the server's list replaces it.
     service.fromCache = false;
     service.habitsStream.add([_habit('h1', 'Read'), _habit('h2', 'Walk')]);
-    await Future<void>.delayed(Duration.zero);
+    await tester.pump();
     expect(provider.habits.map((habit) => habit.name), ['Read', 'Walk']);
     expect(provider.isFromCache, isFalse);
   });
 
-  test('the next user does not inherit the cached mark or list', () async {
+  testWidgets('a quick server answer never marks the list as cached', (
+    tester,
+  ) async {
+    var wasMarked = false;
+    provider.addListener(() => wasMarked |= provider.isFromCache);
+    provider.setUser('user-1');
+
+    service.fromCache = true;
+    service.habitsStream.add([_habit('h1', 'Read')]);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(provider.habits, hasLength(1));
+
+    service.fromCache = false;
+    service.habitsStream.add([_habit('h1', 'Read')]);
+    await tester.pump(HabitProvider.offlineDelay * 2);
+    expect(wasMarked, isFalse);
+  });
+
+  testWidgets('the next user does not inherit the cached mark or list', (
+    tester,
+  ) async {
     provider.setUser('user-1');
     service.fromCache = true;
     service.habitsStream.add([_habit('h1', 'Read')]);
-    await Future<void>.delayed(Duration.zero);
+    await tester.pump(HabitProvider.offlineDelay);
     expect(provider.isFromCache, isTrue);
 
     provider.setUser('user-2');
