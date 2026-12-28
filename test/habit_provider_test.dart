@@ -68,6 +68,33 @@ void main() {
     expect(await provider.restoreHabit(habit), isFalse);
   });
 
+  testWidgets('offline, a save stops waiting and the list still updates', (
+    tester,
+  ) async {
+    final offline = FakeHabitService(habits: [_habit('h1', 'Read')])
+      ..offline = true;
+    final habits = HabitProvider(habitService: offline)..setUser('user-1');
+    addTearDown(habits.dispose);
+
+    final results = <bool>[];
+    habits.addHabit(_habit('', 'Walk')).then(results.add);
+    await tester.pump(const Duration(seconds: 1));
+    expect(results, isEmpty);
+    await tester.pump(HabitProvider.saveTimeout);
+    expect(results, [true]);
+    expect(habits.savedOffline, isTrue);
+    expect(habits.habits.map((habit) => habit.name), ['Read', 'Walk']);
+
+    habits.deleteHabit(habits.habits.first).then(results.add);
+    await tester.pump(HabitProvider.saveTimeout);
+    expect(results, [true, true]);
+    expect(habits.habits.map((habit) => habit.name), ['Walk']);
+
+    offline.offline = false;
+    expect(await habits.updateHabit(habits.habits.first), isTrue);
+    expect(habits.savedOffline, isFalse);
+  });
+
   test(
     'the list comes from Firestore, with loading and error states',
     () async {

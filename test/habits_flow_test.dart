@@ -191,6 +191,34 @@ void main() {
     expect(service.stored, isEmpty);
   });
 
+  testWidgets('saving offline does not hang and says it will be sent later', (
+    tester,
+  ) async {
+    _phoneSize(tester);
+    final service = FakeHabitService(habits: [])..offline = true;
+    await tester.pumpWidget(
+      _app(const MyHabitsScreen(), habits: _habitsFrom(service)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add habit').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Read');
+    await tester.tap(find.text('Every day'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save habit'));
+    await tester.pump();
+    expect(find.text('Saving...'), findsOneWidget);
+
+    await tester.pump(HabitProvider.saveTimeout);
+    await tester.pumpAndSettle();
+    expect(find.text('Habit saved'), findsOneWidget);
+    expect(find.textContaining('You seem to be offline'), findsOneWidget);
+
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Read'), findsOneWidget);
+  });
+
   testWidgets('My Habits shows loading, empty and error states', (
     tester,
   ) async {

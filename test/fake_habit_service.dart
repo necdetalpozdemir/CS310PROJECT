@@ -20,6 +20,10 @@ class FakeHabitService extends HabitService {
   /// When true, every write fails like a refused Firestore request.
   bool fail = false;
 
+  /// When true, writes change the local list but never finish, the way
+  /// Firestore behaves without a connection.
+  bool offline = false;
+
   /// The habits currently "saved in Firestore".
   List<Habit> get stored => List.unmodifiable(_store ?? const <Habit>[]);
 
@@ -42,11 +46,13 @@ class FakeHabitService extends HabitService {
     calls.add(call);
   }
 
-  void _send() {
+  Future<void> _send() async {
     final store = _store;
-    if (store == null) return;
-    store.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    habitsStream.add([...store]);
+    if (store != null) {
+      store.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      habitsStream.add([...store]);
+    }
+    if (offline) await Completer<void>().future;
   }
 
   @override
@@ -54,7 +60,7 @@ class FakeHabitService extends HabitService {
     await _record('add $uid ${habit.name}');
     final id = 'new-${calls.length}';
     _store?.add(Habit.fromMap(id, habit.toMap()));
-    _send();
+    await _send();
     return id;
   }
 
@@ -62,7 +68,7 @@ class FakeHabitService extends HabitService {
   Future<void> updateHabit(String uid, Habit habit) async {
     await _record('update $uid ${habit.id}');
     final store = _store;
-    if (store == null) return;
+    if (store == null) return _send();
     final index = store.indexWhere((saved) => saved.id == habit.id);
     // Like the real service: check-ins and createdAt are kept.
     final changes = habit.toMap()
@@ -72,20 +78,20 @@ class FakeHabitService extends HabitService {
       ...store[index].toMap(),
       ...changes,
     });
-    _send();
+    await _send();
   }
 
   @override
   Future<void> deleteHabit(String uid, String habitId) async {
     await _record('delete $uid $habitId');
     _store?.removeWhere((saved) => saved.id == habitId);
-    _send();
+    await _send();
   }
 
   @override
   Future<void> restoreHabit(String uid, Habit habit) async {
     await _record('restore $uid ${habit.id}');
     _store?.add(Habit.fromMap(habit.id, habit.toMap()));
-    _send();
+    await _send();
   }
 }
