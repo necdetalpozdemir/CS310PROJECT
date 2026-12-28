@@ -24,11 +24,17 @@ class FakeHabitService extends HabitService {
   /// Firestore behaves without a connection.
   bool offline = false;
 
+  /// Whether the next lists are marked as coming from the phone's cache.
+  bool fromCache = false;
+
   /// The habits currently "saved in Firestore".
   List<Habit> get stored => List.unmodifiable(_store ?? const <Habit>[]);
 
   @override
-  Stream<List<Habit>> watchHabits(String uid) {
+  Stream<HabitsSnapshot> watchHabits(String uid) =>
+      _lists().map((habits) => HabitsSnapshot(habits, isFromCache: fromCache));
+
+  Stream<List<Habit>> _lists() {
     final store = _store;
     if (store == null) return habitsStream.stream;
     return Stream.multi((listener) {

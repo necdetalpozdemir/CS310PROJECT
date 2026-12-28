@@ -15,12 +15,13 @@ class HabitProvider extends ChangeNotifier {
     : _habitService = habitService ?? HabitService();
 
   final HabitService _habitService;
-  StreamSubscription<List<Habit>>? _habitsSub;
+  StreamSubscription<HabitsSnapshot>? _habitsSub;
 
   String? _uid;
   List<Habit> _habits = [];
   bool _isLoading = false;
   String? _error;
+  bool _isFromCache = false;
 
   /// Read-only, so screens change habits only through this provider.
   List<Habit> get habits => List.unmodifiable(_habits);
@@ -30,6 +31,10 @@ class HabitProvider extends ChangeNotifier {
 
   /// Set when the habits could not be loaded, e.g. offline.
   String? get error => _error;
+
+  /// True when the list came from the phone's cache, so it may be
+  /// out of date. Today and My Habits show the offline banner then.
+  bool get isFromCache => _isFromCache;
 
   /// Called whenever AuthProvider changes (see main.dart). Starts
   /// listening for a new user and stops when the user logs out.
@@ -44,6 +49,7 @@ class HabitProvider extends ChangeNotifier {
   void _watchHabits() {
     _habitsSub?.cancel();
     _error = null;
+    _isFromCache = false;
     final uid = _uid;
     if (uid == null) {
       _isLoading = false;
@@ -53,8 +59,9 @@ class HabitProvider extends ChangeNotifier {
     _habitsSub = _habitService
         .watchHabits(uid)
         .listen(
-          (habits) {
-            _habits = habits;
+          (snapshot) {
+            _habits = snapshot.habits;
+            _isFromCache = snapshot.isFromCache;
             _isLoading = false;
             _error = null;
             notifyListeners();
