@@ -95,6 +95,36 @@ void main() {
     expect(habits.savedOffline, isFalse);
   });
 
+  test('a cached list is shown and marked until the server answers', () async {
+    provider.setUser('user-1');
+
+    // Offline: Firestore sends the list saved on the phone.
+    service.fromCache = true;
+    service.habitsStream.add([_habit('h1', 'Read')]);
+    await Future<void>.delayed(Duration.zero);
+    expect(provider.habits.map((habit) => habit.name), ['Read']);
+    expect(provider.isFromCache, isTrue);
+
+    // Back online: the server's list replaces it.
+    service.fromCache = false;
+    service.habitsStream.add([_habit('h1', 'Read'), _habit('h2', 'Walk')]);
+    await Future<void>.delayed(Duration.zero);
+    expect(provider.habits.map((habit) => habit.name), ['Read', 'Walk']);
+    expect(provider.isFromCache, isFalse);
+  });
+
+  test('the next user does not inherit the cached mark or list', () async {
+    provider.setUser('user-1');
+    service.fromCache = true;
+    service.habitsStream.add([_habit('h1', 'Read')]);
+    await Future<void>.delayed(Duration.zero);
+    expect(provider.isFromCache, isTrue);
+
+    provider.setUser('user-2');
+    expect(provider.isFromCache, isFalse);
+    expect(provider.habits, isEmpty);
+  });
+
   test(
     'the list comes from Firestore, with loading and error states',
     () async {

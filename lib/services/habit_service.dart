@@ -2,6 +2,18 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/habit.dart';
 
+/// The user's habits, and whether they came from the phone's cache
+/// instead of the server.
+class HabitsSnapshot {
+  const HabitsSnapshot(this.habits, {required this.isFromCache});
+
+  final List<Habit> habits;
+
+  /// True when Firestore could not confirm the list with the server,
+  /// e.g. offline, so it may be out of date.
+  final bool isFromCache;
+}
+
 /// Reads and writes the habits of one user at `users/{uid}/habits`.
 /// Screens never call Firestore directly; they go through HabitProvider,
 /// which uses this class.
@@ -21,13 +33,19 @@ class HabitService {
   ///
   /// Sorted here rather than with Firestore's orderBy, because orderBy
   /// silently drops documents that have no `createdAt` field.
-  Stream<List<Habit>> watchHabits(String uid) {
-    return _habits(uid).snapshots().map(
-          (snapshot) => snapshot.docs
-              .map((doc) => Habit.fromMap(doc.id, doc.data()))
-              .toList()
-            ..sort((a, b) => a.createdAt.compareTo(b.createdAt)),
-        );
+  Stream<HabitsSnapshot> watchHabits(String uid) {
+    // includeMetadataChanges: also emit when only isFromCache changes,
+    // so the app notices when the connection is lost or comes back.
+    return _habits(uid).snapshots(includeMetadataChanges: true).map((snapshot) {
+      final habits = snapshot.docs
+          .map((doc) => Habit.fromMap(doc.id, doc.data()))
+          .toList()
+        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      return HabitsSnapshot(
+        habits,
+        isFromCache: snapshot.metadata.isFromCache,
+      );
+    });
   }
 
   /// Checks a habit off for [date] (one-tap check-in on Today), or removes
