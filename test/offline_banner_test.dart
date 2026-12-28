@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:myhabits/data/habit_data.dart';
 import 'package:myhabits/models/habit.dart';
@@ -15,7 +16,7 @@ import 'fake_auth.dart';
 import 'fake_habit_service.dart';
 
 void main() {
-  final banner = find.text('Offline. Your habits may be out of date.');
+  final banner = find.textContaining('Offline.');
   final read = Habit(
     id: 'h1',
     name: 'Read',
@@ -43,6 +44,10 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
+      // The time saved before the app was closed.
+      SharedPreferences.setMockInitialValues({
+        'habits_updated_at_user-1': '2025-11-22T09:05:00.000',
+      });
       final service = FakeHabitService()..fromCache = true;
       await tester.pumpWidget(
         MultiProvider(
@@ -64,7 +69,10 @@ void main() {
       service.habitsStream.add([read]);
       await tester.pump(HabitProvider.offlineDelay);
       await tester.pumpAndSettle();
-      expect(banner, findsOneWidget);
+      expect(
+        find.text('Offline. Last updated 22 Nov at 09:05.'),
+        findsOneWidget,
+      );
       expect(find.text(content), findsOneWidget);
 
       service.fromCache = false;

@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:myhabits/data/habit_data.dart';
 import 'package:myhabits/models/habit.dart';
 import 'package:myhabits/providers/habit_provider.dart';
+import 'package:myhabits/services/last_update_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_habit_service.dart';
 
@@ -20,6 +22,7 @@ void main() {
   late HabitProvider provider;
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     service = FakeHabitService();
     provider = HabitProvider(habitService: service);
   });
@@ -113,6 +116,26 @@ void main() {
     await tester.pump();
     expect(provider.habits.map((habit) => habit.name), ['Read', 'Walk']);
     expect(provider.isFromCache, isFalse);
+  });
+
+  testWidgets('only a list from the server changes the update time', (
+    tester,
+  ) async {
+    provider.setUser('user-1');
+    service.fromCache = true;
+    service.habitsStream.add([_habit('h1', 'Read')]);
+    await tester.pump(HabitProvider.offlineDelay);
+    expect(provider.lastUpdated, isNull);
+
+    service.fromCache = false;
+    service.habitsStream.add([_habit('h1', 'Read')]);
+    await tester.pump();
+    expect(provider.lastUpdated, isNotNull);
+    expect(await LastUpdateService().load('user-1'), provider.lastUpdated);
+
+    provider.setUser('user-2');
+    await tester.pump();
+    expect(provider.lastUpdated, isNull);
   });
 
   testWidgets('a quick server answer never marks the list as cached', (

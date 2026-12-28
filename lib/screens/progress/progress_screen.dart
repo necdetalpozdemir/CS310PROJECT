@@ -139,6 +139,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       appBar: AppBar(title: const Text('Progress')),
       body: OfflineBanner(
         visible: habitState.isFromCache,
+        lastUpdated: habitState.lastUpdated,
         child: ListView(
           padding: AppSpacing.screenPadding,
           children: [

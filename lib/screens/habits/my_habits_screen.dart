@@ -155,6 +155,7 @@ class _MyHabitsScreenState extends State<MyHabitsScreen> {
       body: OfflineBanner(
         // An error replaces the list, so there is nothing to mark then.
         visible: habitState.isFromCache && habitState.error == null,
+        lastUpdated: habitState.lastUpdated,
         child: _buildBody(habitState),
       ),
     );

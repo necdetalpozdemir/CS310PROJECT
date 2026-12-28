@@ -41,4 +41,13 @@ class DateLabels {
   /// "Sun, 22 Nov"
   static String weekdayDayMonth(DateTime date) =>
       '${weekdays[date.weekday - 1]}, ${dayMonth(date)}';
+
+  /// "today at 09:05", or "22 Nov at 09:05" for any other day.
+  static String dayAndTime(DateTime date, {required DateTime now}) {
+    final isToday =
+        date.year == now.year && date.month == now.month && date.day == now.day;
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    return '${isToday ? 'today' : dayMonth(date)} at $hour:$minute';
+  }
 }
