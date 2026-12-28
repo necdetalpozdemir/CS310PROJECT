@@ -10,6 +10,7 @@ import '../../utils/app_text_styles.dart';
 import '../../utils/date_labels.dart';
 import '../../widgets/load_state_view.dart';
 import '../../widgets/month_calendar.dart';
+import '../../widgets/offline_banner.dart';
 import '../../widgets/stat_tile.dart';
 import '../../widgets/week_bar_chart.dart';
 
@@ -136,65 +137,68 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Progress')),
-      body: ListView(
-        padding: AppSpacing.screenPadding,
-        children: [
-          SegmentedButton<_Week>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: _Week.thisWeek, label: Text('This week')),
-              ButtonSegment(value: _Week.lastWeek, label: Text('Last week')),
-            ],
-            selected: {_week},
-            onSelectionChanged: (selection) =>
-                setState(() => _week = selection.first),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Row(
-            children: [
-              Expanded(
-                child: StatTile(
-                  value: '$weekPercent%',
-                  label: 'weekly completion',
+      body: OfflineBanner(
+        visible: habitState.isFromCache,
+        child: ListView(
+          padding: AppSpacing.screenPadding,
+          children: [
+            SegmentedButton<_Week>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: _Week.thisWeek, label: Text('This week')),
+                ButtonSegment(value: _Week.lastWeek, label: Text('Last week')),
+              ],
+              selected: {_week},
+              onSelectionChanged: (selection) =>
+                  setState(() => _week = selection.first),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Row(
+              children: [
+                Expanded(
+                  child: StatTile(
+                    value: '$weekPercent%',
+                    label: 'weekly completion',
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: StatTile(
-                  value: '$weekDone/$weekScheduled',
-                  label: 'check-ins done',
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: StatTile(
+                    value: '$weekDone/$weekScheduled',
+                    label: 'check-ins done',
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          WeekBarChart(
-            values: [
-              for (final day in week) day == null ? null : (day.ratio ?? 0),
-            ],
-            highlightIndex: _week == _Week.thisWeek ? today.weekday - 1 : null,
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          Text(
-            'Calendar · ${DateLabels.month(today)}',
-            style: AppTextStyles.subtitle,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          MonthCalendar(
-            month: today,
-            doneDays: allDone,
-            partialDays: partlyDone,
-            today: today,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          const Row(
-            children: [
-              _LegendDot(color: AppColors.success, label: 'all done'),
-              SizedBox(width: AppSpacing.lg),
-              _LegendDot(color: AppColors.successLight, label: 'partly done'),
-            ],
-          ),
-        ],
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            WeekBarChart(
+              values: [
+                for (final day in week) day == null ? null : (day.ratio ?? 0),
+              ],
+              highlightIndex: _week == _Week.thisWeek ? today.weekday - 1 : null,
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            Text(
+              'Calendar · ${DateLabels.month(today)}',
+              style: AppTextStyles.subtitle,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            MonthCalendar(
+              month: today,
+              doneDays: allDone,
+              partialDays: partlyDone,
+              today: today,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            const Row(
+              children: [
+                _LegendDot(color: AppColors.success, label: 'all done'),
+                SizedBox(width: AppSpacing.lg),
+                _LegendDot(color: AppColors.successLight, label: 'partly done'),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

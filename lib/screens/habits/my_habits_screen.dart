@@ -10,6 +10,7 @@ import '../../utils/app_text_styles.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/habit_card.dart';
 import '../../widgets/load_state_view.dart';
+import '../../widgets/offline_banner.dart';
 import 'add_edit_habit_screen.dart';
 import 'habit_detail_screen.dart';
 
@@ -151,7 +152,11 @@ class _MyHabitsScreenState extends State<MyHabitsScreen> {
         onPressed: _addHabit,
         child: const Icon(Icons.add),
       ),
-      body: _buildBody(habitState),
+      body: OfflineBanner(
+        // An error replaces the list, so there is nothing to mark then.
+        visible: habitState.isFromCache && habitState.error == null,
+        child: _buildBody(habitState),
+      ),
     );
   }
 
