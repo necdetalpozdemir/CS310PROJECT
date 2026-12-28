@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/habit.dart';
 import '../services/habit_service.dart';
+import '../services/last_update_service.dart';
 
 /// Holds the signed-in user's habits for every screen.
 ///
@@ -11,10 +12,14 @@ import '../services/habit_service.dart';
 /// edited, checked off or deleted on one screen shows up on all the
 /// others without a manual refresh.
 class HabitProvider extends ChangeNotifier {
-  HabitProvider({HabitService? habitService})
-    : _habitService = habitService ?? HabitService();
+  HabitProvider({
+    HabitService? habitService,
+    LastUpdateService? lastUpdateService,
+  }) : _habitService = habitService ?? HabitService(),
+       _lastUpdateService = lastUpdateService ?? LastUpdateService();
 
   final HabitService _habitService;
+  final LastUpdateService _lastUpdateService;
   StreamSubscription<HabitsSnapshot>? _habitsSub;
 
   String? _uid;
@@ -23,6 +28,7 @@ class HabitProvider extends ChangeNotifier {
   String? _error;
   bool _isFromCache = false;
   Timer? _offlineTimer;
+  DateTime? _lastUpdated;
 
   /// Read-only, so screens change habits only through this provider.
   List<Habit> get habits => List.unmodifiable(_habits);
@@ -39,6 +45,19 @@ class HabitProvider extends ChangeNotifier {
   /// True when the list came from the phone's cache, so it may be
   /// out of date. The screens show the offline banner then.
   bool get isFromCache => _isFromCache;
+
+  /// When the habits last came from the server, shown in the offline
+  /// banner. Null if that has never happened on this phone.
+  DateTime? get lastUpdated => _lastUpdated;
+
+  /// Reads the time saved before the app was closed.
+  Future<void> _loadLastUpdated(String uid) async {
+    final saved = await _lastUpdateService.load(uid);
+    // Skip it if the user changed or the server answered in the meantime.
+    if (saved == null || uid != _uid || _lastUpdated != null) return;
+    _lastUpdated = saved;
+    notifyListeners();
+  }
 
   /// When the app opens, Firestore sends the cached list first and the
   /// server's list right after. Waiting for [offlineDelay] keeps the
@@ -63,6 +82,8 @@ class HabitProvider extends ChangeNotifier {
     if (uid == _uid) return;
     _uid = uid;
     _habits = [];
+    _lastUpdated = null;
+    if (uid != null) _loadLastUpdated(uid);
     _watchHabits();
     notifyListeners();
   }
@@ -83,6 +104,11 @@ class HabitProvider extends ChangeNotifier {
           (snapshot) {
             _habits = snapshot.habits;
             _setFromCache(snapshot.isFromCache);
+            if (!snapshot.isFromCache) {
+              final now = DateTime.now();
+              _lastUpdated = now;
+              _lastUpdateService.save(uid, now);
+            }
             _isLoading = false;
             _error = null;
             notifyListeners();
@@ -171,6 +197,7 @@ class HabitProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _uid = null; // A late _loadLastUpdated must not notify any more.
     _offlineTimer?.cancel();
     _habitsSub?.cancel();
     super.dispose();

@@ -155,6 +155,7 @@ class _TodayScreenState extends State<TodayScreen> {
       body: OfflineBanner(
         // An error replaces the list, so there is nothing to mark then.
         visible: habitState.isFromCache && habitState.error == null,
+        lastUpdated: habitState.lastUpdated,
         child: habitState.isLoading
             ? const LoadStateView.loading()
             : habitState.error != null

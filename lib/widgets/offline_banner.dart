@@ -3,21 +3,36 @@ import 'package:flutter/material.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_spacing.dart';
 import '../utils/app_text_styles.dart';
+import '../utils/date_labels.dart';
 
 /// Puts a thin "Offline" bar above [child] while [visible] is true, so the
 /// user knows the list may be out of date. The bar does not scroll away.
 ///
 /// Used by Today, My Habits and Progress.
 class OfflineBanner extends StatelessWidget {
-  const OfflineBanner({super.key, required this.visible, required this.child});
+  const OfflineBanner({
+    super.key,
+    required this.visible,
+    required this.lastUpdated,
+    required this.child,
+  });
 
   final bool visible;
+
+  /// When the list last came from the server, or null if unknown.
+  final DateTime? lastUpdated;
 
   /// The content of the screen.
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
+    final updated = lastUpdated;
+    final message = updated == null
+        ? 'Offline. Your habits may be out of date.'
+        : 'Offline. Last updated '
+              '${DateLabels.dayAndTime(updated, now: DateTime.now())}.';
+
     return Column(
       children: [
         if (visible) ...[
@@ -39,7 +54,7 @@ class OfflineBanner extends StatelessWidget {
                 // Expanded lets the text wrap on small phones.
                 Expanded(
                   child: Text(
-                    'Offline. Your habits may be out of date.',
+                    message,
                     style: AppTextStyles.caption.copyWith(
                       color: AppColors.textPrimary,
                     ),
