@@ -11,6 +11,7 @@ import '../../utils/app_text_styles.dart';
 import '../../utils/date_labels.dart';
 import '../../widgets/habit_card.dart';
 import '../../widgets/load_state_view.dart';
+import '../../widgets/offline_banner.dart';
 import '../habits/habit_detail_screen.dart';
 
 /// Home screen: a greeting, today's completion bar and only the habits
@@ -151,68 +152,72 @@ class _TodayScreenState extends State<TodayScreen> {
       ),
       // Loading and error replace the page; the empty state is shown
       // inside it, under the greeting.
-      body: habitState.isLoading
-          ? const LoadStateView.loading()
-          : habitState.error != null
-          ? Center(
-              child: LoadStateView.error(
-                message: habitState.error!,
-                onRetry: habitState.retry,
-              ),
-            )
-          // One ListView for the whole page, so it scrolls on small phones.
-          : ListView(
-              padding: AppSpacing.listPadding,
-              children: [
-                Text(_greeting, style: AppTextStyles.title),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '$doneCount of ${habits.length} done',
+      body: OfflineBanner(
+        // An error replaces the list, so there is nothing to mark then.
+        visible: habitState.isFromCache && habitState.error == null,
+        child: habitState.isLoading
+            ? const LoadStateView.loading()
+            : habitState.error != null
+            ? Center(
+                child: LoadStateView.error(
+                  message: habitState.error!,
+                  onRetry: habitState.retry,
+                ),
+              )
+            // One ListView for the whole page, so it scrolls on small phones.
+            : ListView(
+                padding: AppSpacing.listPadding,
+                children: [
+                  Text(_greeting, style: AppTextStyles.title),
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '$doneCount of ${habits.length} done',
+                          style: AppTextStyles.caption,
+                        ),
+                      ),
+                      Text(
+                        '${(ratio * 100).round()}%',
                         style: AppTextStyles.caption,
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                    child: LinearProgressIndicator(
+                      value: ratio,
+                      minHeight: 8,
+                      color: AppColors.primary,
+                      backgroundColor: AppColors.border,
                     ),
-                    Text(
-                      '${(ratio * 100).round()}%',
-                      style: AppTextStyles.caption,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  const _QuoteBox(text: 'Small steps every day.'),
+                  const SizedBox(height: AppSpacing.lg),
+                  if (habitState.habits.isEmpty)
+                    LoadStateView.empty(
+                      icon: Icons.eco_outlined,
+                      message:
+                          'No habits yet.\nAdd your first habit to get started.',
+                      actionLabel: 'Add a habit',
+                      onAction: _addHabit,
+                    )
+                  else if (habits.isEmpty)
+                    const LoadStateView.empty(
+                      icon: Icons.event_available_outlined,
+                      message:
+                          'Nothing scheduled for today.\nEnjoy your free day!',
                     ),
+                  for (final habit in habits) ...[
+                    _buildHabitCard(habit, today),
+                    const SizedBox(height: AppSpacing.sm),
                   ],
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                  child: LinearProgressIndicator(
-                    value: ratio,
-                    minHeight: 8,
-                    color: AppColors.primary,
-                    backgroundColor: AppColors.border,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                const _QuoteBox(text: 'Small steps every day.'),
-                const SizedBox(height: AppSpacing.lg),
-                if (habitState.habits.isEmpty)
-                  LoadStateView.empty(
-                    icon: Icons.eco_outlined,
-                    message:
-                        'No habits yet.\nAdd your first habit to get started.',
-                    actionLabel: 'Add a habit',
-                    onAction: _addHabit,
-                  )
-                else if (habits.isEmpty)
-                  const LoadStateView.empty(
-                    icon: Icons.event_available_outlined,
-                    message:
-                        'Nothing scheduled for today.\nEnjoy your free day!',
-                  ),
-                for (final habit in habits) ...[
-                  _buildHabitCard(habit, today),
-                  const SizedBox(height: AppSpacing.sm),
                 ],
-              ],
-            ),
+              ),
+      ),
     );
   }
 

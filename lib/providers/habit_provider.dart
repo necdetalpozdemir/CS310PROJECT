@@ -22,6 +22,7 @@ class HabitProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _error;
   bool _isFromCache = false;
+  Timer? _offlineTimer;
 
   /// Read-only, so screens change habits only through this provider.
   List<Habit> get habits => List.unmodifiable(_habits);
@@ -32,9 +33,29 @@ class HabitProvider extends ChangeNotifier {
   /// Set when the habits could not be loaded, e.g. offline.
   String? get error => _error;
 
+  /// How long the list may come from the cache before it is marked.
+  static const offlineDelay = Duration(seconds: 2);
+
   /// True when the list came from the phone's cache, so it may be
-  /// out of date. Today and My Habits show the offline banner then.
+  /// out of date. The screens show the offline banner then.
   bool get isFromCache => _isFromCache;
+
+  /// When the app opens, Firestore sends the cached list first and the
+  /// server's list right after. Waiting for [offlineDelay] keeps the
+  /// banner from flashing in between.
+  void _setFromCache(bool fromCache) {
+    if (!fromCache) {
+      _offlineTimer?.cancel();
+      _offlineTimer = null;
+      _isFromCache = false;
+      return;
+    }
+    // ??= : a second cached list must not start the wait again.
+    _offlineTimer ??= Timer(offlineDelay, () {
+      _isFromCache = true;
+      notifyListeners();
+    });
+  }
 
   /// Called whenever AuthProvider changes (see main.dart). Starts
   /// listening for a new user and stops when the user logs out.
@@ -49,7 +70,7 @@ class HabitProvider extends ChangeNotifier {
   void _watchHabits() {
     _habitsSub?.cancel();
     _error = null;
-    _isFromCache = false;
+    _setFromCache(false);
     final uid = _uid;
     if (uid == null) {
       _isLoading = false;
@@ -61,7 +82,7 @@ class HabitProvider extends ChangeNotifier {
         .listen(
           (snapshot) {
             _habits = snapshot.habits;
-            _isFromCache = snapshot.isFromCache;
+            _setFromCache(snapshot.isFromCache);
             _isLoading = false;
             _error = null;
             notifyListeners();
@@ -150,6 +171,7 @@ class HabitProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _offlineTimer?.cancel();
     _habitsSub?.cancel();
     super.dispose();
   }
