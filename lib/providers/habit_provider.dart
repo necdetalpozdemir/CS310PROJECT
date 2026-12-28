@@ -30,6 +30,13 @@ class HabitProvider extends ChangeNotifier {
   Timer? _offlineTimer;
   DateTime? _lastUpdated;
 
+  /// True once the server has sent this user's list since the app opened.
+  bool _serverAnswered = false;
+
+  static const _notLoadedMessage =
+      'Your habits are not on this phone yet.\n'
+      'Connect to the internet to load them.';
+
   /// Read-only, so screens change habits only through this provider.
   List<Habit> get habits => List.unmodifiable(_habits);
 
@@ -72,6 +79,11 @@ class HabitProvider extends ChangeNotifier {
     // ??= : a second cached list must not start the wait again.
     _offlineTimer ??= Timer(offlineDelay, () {
       _isFromCache = true;
+      // Still loading here means the cache was empty (see _watchHabits).
+      if (_isLoading) {
+        _isLoading = false;
+        _error = _notLoadedMessage;
+      }
       notifyListeners();
     });
   }
@@ -83,6 +95,7 @@ class HabitProvider extends ChangeNotifier {
     _uid = uid;
     _habits = [];
     _lastUpdated = null;
+    _serverAnswered = false;
     if (uid != null) _loadLastUpdated(uid);
     _watchHabits();
     notifyListeners();
@@ -105,12 +118,20 @@ class HabitProvider extends ChangeNotifier {
             _habits = snapshot.habits;
             _setFromCache(snapshot.isFromCache);
             if (!snapshot.isFromCache) {
+              _serverAnswered = true;
               final now = DateTime.now();
               _lastUpdated = now;
               _lastUpdateService.save(uid, now);
             }
-            _isLoading = false;
-            _error = null;
+            // Offline, Firestore sends an empty list when nothing is cached.
+            // That does not mean the user has no habits, so keep loading and
+            // show a message if the server does not answer.
+            final isUnknown =
+                snapshot.isFromCache &&
+                snapshot.habits.isEmpty &&
+                !_serverAnswered;
+            _isLoading = isUnknown && !_isFromCache;
+            _error = isUnknown && _isFromCache ? _notLoadedMessage : null;
             notifyListeners();
           },
           onError: (Object error) {
