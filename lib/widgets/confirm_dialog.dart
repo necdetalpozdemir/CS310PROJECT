@@ -92,7 +92,16 @@ class ConfirmDialog extends StatelessWidget {
             ),
             const SizedBox(width: AppSpacing.md),
           ],
-          Expanded(child: Text(title, style: AppTextStyles.title)),
+          // Cut off after 3 lines, so a long habit name can't push the
+          // buttons off the screen.
+          Expanded(
+            child: Text(
+              title,
+              style: AppTextStyles.title,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
       content: Text(message, style: AppTextStyles.body),

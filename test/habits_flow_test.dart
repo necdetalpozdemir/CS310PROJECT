@@ -219,6 +219,60 @@ void main() {
     expect(find.text('Read'), findsOneWidget);
   });
 
+  testWidgets('a long habit name does not overflow on a small screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // Saved before the form had a length limit.
+    final name = List.filled(60, 'Read').join(' ');
+    final service = FakeHabitService(
+      habits: [
+        Habit(
+          id: 'long',
+          name: name,
+          icon: HabitData.icons.first,
+          color: const Color(0xFF7B5CD6),
+          days: HabitData.everyDay,
+          createdAt: DateTime(2026, 12, 1),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      _app(const MyHabitsScreen(), habits: _habitsFrom(service)),
+    );
+    await tester.pumpAndSettle();
+
+    // An overflow would fail the test here.
+    await tester.tap(find.byTooltip('Delete $name'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(service.stored, isEmpty);
+  });
+
+  testWidgets('the form does not accept a name over 50 characters', (
+    tester,
+  ) async {
+    _phoneSize(tester);
+    final service = FakeHabitService(habits: []);
+    await tester.pumpWidget(
+      _app(const AddEditHabitScreen(), habits: _habitsFrom(service)),
+    );
+    await tester.tap(find.text('Every day'));
+    await tester.enterText(find.byType(TextFormField).first, 'a' * 51);
+    await tester.tap(find.text('Save habit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use at most 50 characters'), findsOneWidget);
+    expect(service.stored, isEmpty);
+
+    await tester.enterText(find.byType(TextFormField).first, 'a' * 50);
+    await tester.tap(find.text('Save habit'));
+    await tester.pumpAndSettle();
+    expect(service.stored.length, 1);
+  });
+
   testWidgets('My Habits shows loading, empty and error states', (
     tester,
   ) async {

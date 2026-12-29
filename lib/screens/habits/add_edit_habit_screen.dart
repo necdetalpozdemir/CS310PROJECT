@@ -24,6 +24,8 @@ class AddEditHabitScreen extends StatefulWidget {
 }
 
 class _AddEditHabitScreenState extends State<AddEditHabitScreen> {
+  static const _maxNameLength = 50;
+
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _goalController;
@@ -59,6 +61,13 @@ class _AddEditHabitScreenState extends State<AddEditHabitScreen> {
     _nameController.dispose();
     _goalController.dispose();
     super.dispose();
+  }
+
+  String? _validateName(String? value) {
+    if ((value?.trim().length ?? 0) > _maxNameLength) {
+      return 'Use at most $_maxNameLength characters';
+    }
+    return Validators.notEmpty(value, 'a habit name');
   }
 
   String? _validateGoal(String? value) {
@@ -205,8 +214,7 @@ class _AddEditHabitScreenState extends State<AddEditHabitScreen> {
                 hintText: 'e.g. Read 10 pages',
                 controller: _nameController,
                 textInputAction: TextInputAction.next,
-                validator: (value) =>
-                    Validators.notEmpty(value, 'a habit name'),
+                validator: _validateName,
               ),
               const SizedBox(height: AppSpacing.lg),
               const Text('Daily goal (optional)', style: AppTextStyles.label),
