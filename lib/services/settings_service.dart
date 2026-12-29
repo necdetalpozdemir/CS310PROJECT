@@ -18,6 +18,10 @@ class ReminderSetting {
 class SettingsService {
   static const _reminderOnKey = 'reminder_on';
   static const _reminderMinutesKey = 'reminder_minutes';
+  static const _lastTabKey = 'last_tab';
+
+  // Number of tabs in the bottom bar.
+  static const tabCount = 4;
 
   Future<ReminderSetting> loadReminder() async {
     final prefs = await SharedPreferences.getInstance();
@@ -38,5 +42,17 @@ class SettingsService {
       _reminderMinutesKey,
       setting.time.hour * 60 + setting.time.minute,
     );
+  }
+
+  // Last opened tab. A missing or wrong value falls back to Today (0).
+  Future<int> loadLastTab() async {
+    final prefs = await SharedPreferences.getInstance();
+    final index = prefs.getInt(_lastTabKey) ?? 0;
+    return index >= 0 && index < tabCount ? index : 0;
+  }
+
+  Future<void> saveLastTab(int index) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_lastTabKey, index);
   }
 }
