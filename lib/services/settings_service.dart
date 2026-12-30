@@ -25,13 +25,15 @@ class SettingsService {
 
   Future<ReminderSetting> loadReminder() async {
     final prefs = await SharedPreferences.getInstance();
-    final minutes = prefs.getInt(_reminderMinutesKey);
-    return ReminderSetting(
-      isOn: prefs.getBool(_reminderOnKey) ?? false,
-      time: minutes == null
-          ? ReminderSetting.off.time
-          : TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
-    );
+    // prefs.get instead of getInt/getBool: a wrong type gives the default
+    // instead of throwing.
+    final isOn = prefs.get(_reminderOnKey);
+    final minutes = prefs.get(_reminderMinutesKey);
+    var time = ReminderSetting.off.time;
+    if (minutes is int && minutes >= 0 && minutes < 24 * 60) {
+      time = TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60);
+    }
+    return ReminderSetting(isOn: isOn is bool ? isOn : false, time: time);
   }
 
   Future<void> saveReminder(ReminderSetting setting) async {
@@ -47,8 +49,8 @@ class SettingsService {
   // Last opened tab. A missing or wrong value falls back to Today (0).
   Future<int> loadLastTab() async {
     final prefs = await SharedPreferences.getInstance();
-    final index = prefs.getInt(_lastTabKey) ?? 0;
-    return index >= 0 && index < tabCount ? index : 0;
+    final index = prefs.get(_lastTabKey);
+    return index is int && index >= 0 && index < tabCount ? index : 0;
   }
 
   Future<void> saveLastTab(int index) async {
