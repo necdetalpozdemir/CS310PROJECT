@@ -140,7 +140,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!mounted || confirmed != true) return;
     // Close all screens and open Log In, so Back can't return.
     final navigator = Navigator.of(context);
-    await context.read<AuthProvider>().logOut();
+    final auth = context.read<AuthProvider>();
+    await context.read<HabitProvider>().prepareLogOut();
+    await auth.logOut();
     navigator.popUntil((route) => route.isFirst);
     navigator.pushNamed(AppRoutes.login);
   }

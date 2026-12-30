@@ -170,6 +170,33 @@ void main() {
     expect(provider.habits, isEmpty);
   });
 
+  test('logging out clears the habits and the cache on this device', () async {
+    provider.setUser('user-1');
+    service.habitsStream.add([_habit('h1', 'Read')]);
+    await Future<void>.delayed(Duration.zero);
+    expect(provider.habits, isNotEmpty);
+
+    await provider.prepareLogOut();
+    provider.setUser(null);
+    expect(provider.habits, isEmpty);
+    expect(service.calls, ['clear cache']);
+
+    // The next user starts with an empty list until their own data loads.
+    provider.setUser('user-2');
+    expect(provider.habits, isEmpty);
+    expect(provider.isLoading, isTrue);
+  });
+
+  test('logging out offline keeps changes that were not sent yet', () async {
+    provider.setUser('user-1');
+    service.offline = true;
+
+    await provider.prepareLogOut();
+    provider.setUser(null);
+    expect(provider.habits, isEmpty);
+    expect(service.calls, isEmpty);
+  });
+
   test(
     'the list comes from Firestore, with loading and error states',
     () async {
