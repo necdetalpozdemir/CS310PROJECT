@@ -97,8 +97,30 @@ class HabitProvider extends ChangeNotifier {
     _lastUpdated = null;
     _serverAnswered = false;
     if (uid != null) _loadLastUpdated(uid);
+    _savedOffline = false;
     _watchHabits();
+    if (uid == null && _canClearCache) _clearCache();
+    _canClearCache = false;
     notifyListeners();
+  }
+
+  bool _canClearCache = false;
+
+  /// Call before logging out. The habits stored on this device are deleted
+  /// after the logout, so the next user can't reach them. If some changes
+  /// could not be sent (offline), they are kept instead of being lost, and
+  /// Firestore sends them the next time this user logs in.
+  Future<void> prepareLogOut() async {
+    _canClearCache = await _habitService.sendPendingChanges();
+  }
+
+  Future<void> _clearCache() async {
+    try {
+      await _habitService.clearCache();
+    } catch (_) {
+      // Not critical: habits are stored per user, so they are still
+      // never shown to someone else.
+    }
   }
 
   void _watchHabits() {

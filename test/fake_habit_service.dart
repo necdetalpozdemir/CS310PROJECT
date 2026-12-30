@@ -62,6 +62,12 @@ class FakeHabitService extends HabitService {
   }
 
   @override
+  Future<bool> sendPendingChanges() async => !offline;
+
+  @override
+  Future<void> clearCache() async => calls.add('clear cache');
+
+  @override
   Future<String> addHabit(String uid, Habit habit) async {
     await _record('add $uid ${habit.name}');
     final id = 'new-${calls.length}';

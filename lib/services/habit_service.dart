@@ -89,4 +89,22 @@ class HabitService {
   Future<void> restoreHabit(String uid, Habit habit) {
     return _habits(uid).doc(habit.id).set(habit.toMap());
   }
+
+  /// Waits a moment for changes made offline to reach Firestore. Returns
+  /// false if some are still only on this device. Call before logging out.
+  Future<bool> sendPendingChanges() async {
+    try {
+      await _db.waitForPendingWrites().timeout(const Duration(seconds: 2));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Deletes the copy of the data that Firestore keeps on this device.
+  /// Firestore must be stopped first; it starts again on the next use.
+  Future<void> clearCache() async {
+    await _db.terminate();
+    await _db.clearPersistence();
+  }
 }
