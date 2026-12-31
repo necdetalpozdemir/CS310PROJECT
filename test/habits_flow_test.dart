@@ -68,17 +68,33 @@ void _phoneSize(WidgetTester tester) {
 }
 
 void main() {
-  test('placeholder habits have the streaks from the wireframes', () {
-    final byName = {for (final h in HabitData.habits) h.name: h};
-    expect(byName['Drink 2 L of water']!.currentStreak, 5);
-    expect(byName['Drink 2 L of water']!.bestStreak, 9);
-    expect(byName['Study for 1 hour']!.currentStreak, 12);
-    expect(byName['Study for 1 hour']!.bestStreak, 14);
-    expect(byName['Walk 20 minutes']!.bestStreak, 6);
-    expect(byName['Meditate 10 minutes']!.bestStreak, 0);
-    expect(byName['Gym']!.bestStreak, 4);
-    expect(byName['Study for 1 hour']!.frequencyLabel, 'Mon–Fri');
-    expect(byName['Gym']!.frequencyLabel, 'Mon · Wed · Fri');
+  test('streaks count scheduled days and skip days off', () {
+    final now = DateTime.now();
+    DateTime daysAgo(int days) => DateTime(now.year, now.month, now.day - days);
+    Habit habit(Set<int> days, Set<DateTime> done) => Habit(
+      id: 'h',
+      name: 'Read',
+      icon: HabitData.icons.first,
+      color: const Color(0xFF7B5CD6),
+      days: days,
+      createdAt: daysAgo(30),
+      completedDates: done,
+    );
+
+    // Done on the last 2 days, and on 4 days in a row before a missed day.
+    final daily = habit(HabitData.everyDay, {
+      for (final days in [0, 1, 3, 4, 5, 6]) daysAgo(days),
+    });
+    expect(daily.currentStreak, 2);
+    expect(daily.bestStreak, 4);
+
+    // Scheduled on one weekday: the six days between don't break the streak.
+    final weekly = habit({now.weekday}, {daysAgo(0), daysAgo(7), daysAgo(14)});
+    expect(weekly.currentStreak, 3);
+
+    expect(habit(HabitData.everyDay, {}).bestStreak, 0);
+    expect(habit(const {1, 2, 3, 4, 5}, {}).frequencyLabel, 'Mon–Fri');
+    expect(habit(const {1, 3, 5}, {}).frequencyLabel, 'Mon · Wed · Fri');
   });
 
   testWidgets(
@@ -318,7 +334,7 @@ void main() {
     expect(find.text('Goal must be a number'), findsOneWidget);
     expect(find.text('Select at least one day'), findsOneWidget);
 
-    final habit = HabitData.habits[1];
+    final habit = _savedHabits().first;
     await tester.pumpWidget(
       _app(AddEditHabitScreen(key: UniqueKey(), habit: habit)),
     );
