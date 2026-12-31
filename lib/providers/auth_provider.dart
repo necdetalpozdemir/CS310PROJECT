@@ -9,14 +9,27 @@ import '../services/user_service.dart';
 
 // Keeps the logged-in user and their profile.
 class AuthProvider extends ChangeNotifier {
-  AuthProvider({AuthService? authService, UserService? userService})
-      : _authService = authService ?? AuthService(),
+  AuthProvider({
+    AuthService? authService,
+    UserService? userService,
+    this.requestTimeout = const Duration(seconds: 10),
+    this.profileSaveTimeout = const Duration(seconds: 3),
+  })  : _authService = authService ?? AuthService(),
         _userService = userService ?? UserService() {
     _authSub = _authService.authStateChanges().listen(_onAuthChanged);
   }
 
   final AuthService _authService;
   final UserService _userService;
+
+  // Offline, Firebase Auth can wait a long time. After this we stop
+  // and tell the user there is no connection.
+  final Duration requestTimeout;
+
+  // Offline, Firestore keeps the new profile and sends it later,
+  // but the write never finishes. We don't wait longer than this.
+  final Duration profileSaveTimeout;
+
   StreamSubscription<User?>? _authSub;
   StreamSubscription<AppUser?>? _userSub;
 
@@ -91,19 +104,26 @@ class AuthProvider extends ChangeNotifier {
     required String password,
   }) {
     return _run(() async {
-      final firebaseUser = await _authService.signUp(email: email, password: password);
-      await _userService.createUser(
-        AppUser(uid: firebaseUser.uid, name: name, email: email.trim()),
+      final firebaseUser = await _online(
+        _authService.signUp(email: email, password: password),
       );
+      try {
+        await _userService
+            .createUser(AppUser(uid: firebaseUser.uid, name: name, email: email.trim()))
+            .timeout(profileSaveTimeout);
+      } on TimeoutException {
+        // The account exists; the profile is sent when the internet is back.
+        debugPrint('Profile will be saved when back online.');
+      }
     });
   }
 
   Future<bool> logIn({required String email, required String password}) {
-    return _run(() => _authService.logIn(email: email, password: password));
+    return _run(() => _online(_authService.logIn(email: email, password: password)));
   }
 
   Future<bool> sendPasswordReset(String email) {
-    return _run(() => _authService.sendPasswordReset(email));
+    return _run(() => _online(_authService.sendPasswordReset(email)));
   }
 
   Future<bool> changePassword({
@@ -111,9 +131,11 @@ class AuthProvider extends ChangeNotifier {
     required String newPassword,
   }) {
     return _run(
-      () => _authService.changePassword(
-        currentPassword: currentPassword,
-        newPassword: newPassword,
+      () => _online(
+        _authService.changePassword(
+          currentPassword: currentPassword,
+          newPassword: newPassword,
+        ),
       ),
     );
   }
@@ -125,6 +147,15 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> logOut() => _authService.logOut();
+
+  // For calls that need the server: no answer in time means no internet.
+  Future<T> _online<T>(Future<T> request) {
+    return request.timeout(
+      requestTimeout,
+      onTimeout: () =>
+          throw AuthException(AuthService.messageFor('network-request-failed')),
+    );
+  }
 
   // Shows loading, runs the action, saves the error if it fails.
   Future<bool> _run(Future<void> Function() action) async {
