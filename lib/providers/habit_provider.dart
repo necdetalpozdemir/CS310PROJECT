@@ -156,8 +156,7 @@ class HabitProvider extends ChangeNotifier {
             _error = isUnknown && _isFromCache ? _notLoadedMessage : null;
             notifyListeners();
           },
-          onError: (Object error) {
-            debugPrint('Could not load habits: $error');
+          onError: (_) {
             _isLoading = false;
             _error = 'Could not load your habits. Check your connection.';
             notifyListeners();
@@ -180,8 +179,7 @@ class HabitProvider extends ChangeNotifier {
     try {
       await _habitService.setDone(uid, habit.id, date, !habit.isDoneOn(date));
       return true;
-    } catch (e) {
-      debugPrint('Could not save check-in: $e');
+    } catch (_) {
       return false;
     }
   }

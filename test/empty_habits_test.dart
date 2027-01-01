@@ -34,7 +34,14 @@ void main() {
               HabitProvider(habitService: service)..setUser('user-1'),
         ),
       ],
-      child: MaterialApp(theme: AppTheme.light, home: screen),
+      child: MaterialApp(
+        theme: AppTheme.light,
+        // Takes the same height as the bottom bar in the real app.
+        home: Scaffold(
+          body: screen,
+          bottomNavigationBar: const SizedBox(height: 80),
+        ),
+      ),
     ),
   );
 
@@ -92,6 +99,26 @@ void main() {
       ]);
       await tester.pumpAndSettle();
       expect(notLoaded, findsNothing);
+    });
+
+    testWidgets('$name error fits on a small phone turned sideways', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(568, 320);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final service = FakeHabitService();
+      await open(tester, screen, service);
+      service.habitsStream.addError(Exception('no connection'));
+      await tester.pumpAndSettle();
+
+      // An overflow would fail the test here. Retry must be reachable too.
+      await tester.ensureVisible(find.text('Retry'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
     });
   }
 }

@@ -51,7 +51,9 @@ class LoadStateView extends StatelessWidget {
       );
     }
 
-    return Padding(
+    // Scrollable, so the message and the button also fit on a small phone
+    // turned sideways.
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.xl),
       child: Column(
         mainAxisSize: MainAxisSize.min,
