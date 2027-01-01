@@ -84,8 +84,7 @@ class AuthProvider extends ChangeNotifier {
         _profileError = null;
         notifyListeners();
       },
-      onError: (Object error) {
-        debugPrint('Could not load profile: $error');
+      onError: (Object _) {
         _profileError = 'Could not load your profile. Check your connection.';
         notifyListeners();
       },
@@ -113,7 +112,6 @@ class AuthProvider extends ChangeNotifier {
             .timeout(profileSaveTimeout);
       } on TimeoutException {
         // The account exists; the profile is sent when the internet is back.
-        debugPrint('Profile will be saved when back online.');
       }
     });
   }
@@ -168,8 +166,7 @@ class AuthProvider extends ChangeNotifier {
     } on AuthException catch (e) {
       _errorMessage = e.message;
       return false;
-    } catch (e) {
-      debugPrint('AuthProvider error: $e');
+    } catch (_) {
       _errorMessage = 'Something went wrong. Please try again.';
       return false;
     } finally {
