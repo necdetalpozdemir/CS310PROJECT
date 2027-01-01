@@ -289,6 +289,31 @@ void main() {
     expect(service.stored.length, 1);
   });
 
+  testWidgets('tapping Save several times quickly saves the habit once', (
+    tester,
+  ) async {
+    _phoneSize(tester);
+    final service = FakeHabitService(habits: [])..offline = true;
+    await tester.pumpWidget(
+      _app(const AddEditHabitScreen(), habits: _habitsFrom(service)),
+    );
+    await tester.enterText(find.byType(TextFormField).first, 'Read');
+    await tester.tap(find.text('Every day'));
+    await tester.pumpAndSettle();
+
+    final bottomButton = tester.getCenter(find.text('Save habit'));
+    await tester.tapAt(bottomButton);
+    await tester.tapAt(bottomButton);
+    await tester.tap(find.text('Save'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(bottomButton);
+    await tester.pump(HabitProvider.saveTimeout);
+    await tester.pumpAndSettle();
+
+    expect(service.calls, ['add user-1 Read']);
+    expect(service.stored.length, 1);
+  });
+
   testWidgets('My Habits shows loading, empty and error states', (
     tester,
   ) async {
