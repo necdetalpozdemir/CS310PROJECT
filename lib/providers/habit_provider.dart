@@ -170,6 +170,10 @@ class HabitProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Called when a new day starts (see main.dart). The habits are the same,
+  /// but the screens must work out again what is due and done today.
+  void refreshDay() => notifyListeners();
+
   /// One-tap check-in: marks [habit] done for [date], or undoes it.
   /// Returns false if Firestore refused the change, so the screen can
   /// show a SnackBar.

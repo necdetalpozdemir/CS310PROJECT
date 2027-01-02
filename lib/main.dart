@@ -7,6 +7,7 @@ import 'providers/auth_provider.dart';
 import 'providers/habit_provider.dart';
 import 'routes.dart';
 import 'utils/app_theme.dart';
+import 'widgets/new_day_watcher.dart';
 
 // Start Firebase before the app.
 Future<void> main() async {
@@ -35,12 +36,16 @@ class MyHabitsApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'MyHabits',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      initialRoute: AppRoutes.welcome,
-      routes: AppRoutes.routes,
+    return NewDayWatcher(
+      // At midnight, redraw the screens that show today's habits.
+      onNewDay: () => context.read<HabitProvider>().refreshDay(),
+      child: MaterialApp(
+        title: 'MyHabits',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        initialRoute: AppRoutes.welcome,
+        routes: AppRoutes.routes,
+      ),
     );
   }
 }
